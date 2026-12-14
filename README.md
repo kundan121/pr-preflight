@@ -12,8 +12,8 @@ branch against the ones it can check automatically.
 It doesn't decide whether your PR is any good. It only checks the rules the
 maintainers wrote down.
 
-**Status:** early work in progress. `pr-preflight rules` works; `check` (testing
-your branch against the rules) is next.
+**Status:** early work in progress. `rules` and `check` work; running the
+repo's CI commands in Docker (`check --run`) is next.
 
 ## Usage
 
@@ -31,6 +31,28 @@ patterns, so it over-reports. Check the cited line before you act on a rule.
 If the clone has `origin/HEAD`, the default branch is read from it, and a
 documented target branch that differs from it is flagged. Otherwise pass
 `--default-branch`.
+
+### Checking your branch
+
+```sh
+pr-preflight check --body pr.md --issue 123 path/to/clone
+```
+
+This compares the current branch with the target branch: the documented
+target, or `--base`, or the default branch. Then it reports:
+
+- ✅ / ❌ for what it can decide from git and your PR description: target
+  branch, `Signed-off-by` on every commit (if DCO is required), commit
+  message format (conventional commits or a documented length limit), a
+  changeset file (if the repo uses `.changeset/`), PR template sections filled
+  in (`--body`), tests changed when source changed, the issue linked
+  (`--issue`), and AI disclosure if you say you used AI (`--ai-used`).
+- ⚠️ for everything else the repo wrote down (CLA, "open an issue first",
+  squash rules, commands to run...), with the lines to read.
+
+`--online` looks up the issue's assignee on GitHub (a read-only API call,
+using `GITHUB_TOKEN` if it's set). Nothing else touches the network. The
+exit code is 1 if any check fails.
 
 ## Development
 

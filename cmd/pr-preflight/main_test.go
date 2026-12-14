@@ -20,7 +20,7 @@ func TestRun(t *testing.T) {
 		{"no args", nil, 2, "", "Usage:"},
 		{"version", []string{"version"}, 0, "pr-preflight dev", ""},
 		{"help", []string{"--help"}, 0, "Usage:", ""},
-		{"check not ready", []string{"check"}, 2, "", "not implemented yet"},
+		{"check bad path", []string{"check", "/does/not/exist"}, 2, "", "not a git work tree"},
 		{"unknown", []string{"frobnicate"}, 2, "", `unknown command "frobnicate"`},
 		{"rules bad path", []string{"rules", "/does/not/exist"}, 2, "", "is not a directory"},
 		{"rules two paths", []string{"rules", ".", "."}, 2, "", "at most one path"},
