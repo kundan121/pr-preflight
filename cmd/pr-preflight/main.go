@@ -7,9 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
-	"strings"
 
+	"github.com/kundan121/pr-preflight/internal/gitrepo"
 	"github.com/kundan121/pr-preflight/internal/report"
 	"github.com/kundan121/pr-preflight/internal/rules"
 	"github.com/kundan121/pr-preflight/internal/sources"
@@ -22,12 +21,23 @@ const usage = `pr-preflight: check a contribution against a repo's written rules
 
 Usage:
   pr-preflight rules [flags] [path]   list the rules the repo wrote down, with file:line
-  pr-preflight check [path]           (not implemented yet)
+  pr-preflight check [flags] [path]   check the current branch against those rules
   pr-preflight version
 
 Flags for rules:
   --json                    print JSON instead of markdown
   --default-branch <name>   the repo's default branch (default: read from git origin/HEAD)
+
+Flags for check (plus --json and --default-branch):
+  --base <branch>           branch the PR will target (default: the documented target, else the default branch)
+  --body <file>             your PR description, to check template sections, linked issue and AI disclosure
+  --issue <n>               the issue the PR is for
+  --ai-used                 you used AI tools for this change (checks the disclosure rule, if any)
+  --online                  look up --issue on GitHub (read-only; uses GITHUB_TOKEN if set)
+  --user <login>            your GitHub login, to check you are the assignee
+
+check exits 0 if nothing failed, 1 if a check failed, 2 on usage errors and
+3 if pr-preflight itself hit an error.
 `
 
 func main() {
@@ -49,8 +59,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "rules":
 		return runRules(args[1:], stdout, stderr)
 	case "check":
-		fmt.Fprintf(stderr, "pr-preflight: %q is not implemented yet\n", args[0])
-		return 2
+		return runCheck(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "pr-preflight: unknown command %q\n\n%s", args[0], usage)
 		return 2
@@ -78,7 +87,7 @@ func runRules(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if *defBranch == "" {
-		*defBranch = gitDefaultBranch(path)
+		*defBranch = gitrepo.Repo{Dir: path}.DefaultBranch()
 	}
 	srcs, err := sources.Collect(path)
 	if err != nil {
@@ -102,14 +111,4 @@ func runRules(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
-}
-
-// gitDefaultBranch reads origin's HEAD from a clone ("" if unknown). It only
-// reads local refs; it never talks to the network.
-func gitDefaultBranch(path string) string {
-	out, err := exec.Command("git", "-C", path, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimPrefix(strings.TrimSpace(string(out)), "origin/")
 }
