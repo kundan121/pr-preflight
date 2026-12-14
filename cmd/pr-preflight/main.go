@@ -36,7 +36,8 @@ Flags for check (plus --json and --default-branch):
   --online                  look up --issue on GitHub (read-only; uses GITHUB_TOKEN if set)
   --user <login>            your GitHub login, to check you are the assignee
 
-check exits 1 if any check fails, 0 otherwise, 2 on usage errors.
+check exits 0 if nothing failed, 1 if a check failed, 2 on usage errors and
+3 if pr-preflight itself hit an error.
 `
 
 func main() {

@@ -41,6 +41,14 @@ func TestBaseBranch(t *testing.T) {
 	expect(t, baseBranch(Input{Base: "develop", BaseOrigin: "--base"}, []rules.Requirement{tb}), Pass, "docs name as a target")
 	expect(t, baseBranch(Input{Base: "main", BaseOrigin: "--base"}, []rules.Requirement{tb}), Fail, "the docs name `develop`")
 	expect(t, baseBranch(Input{Base: "main"}, nil), Skip, "don't name")
+	// A base picked from the docs can't be checked against the docs.
+	expect(t, baseBranch(Input{Base: "develop", BaseOrigin: "documented target"}, []rules.Requirement{tb}), Manual, "assumed `develop` from the docs")
+	two := tb
+	two.Branch = "next"
+	r := baseBranch(Input{Base: "develop", BaseOrigin: "documented target"}, []rules.Requirement{tb, two})
+	if r.Status != Manual || !strings.Contains(strings.Join(r.Details, " "), "more than one branch") {
+		t.Errorf("multiple documented branches: %s %q %v", r.Status, r.Summary, r.Details)
+	}
 }
 
 func TestSignoff(t *testing.T) {
@@ -49,11 +57,18 @@ func TestSignoff(t *testing.T) {
 	bad := append(good, gitrepo.Commit{SHA: "bbbbbbbbbbbb", Subject: "two", Body: "no trailer"},
 		gitrepo.Commit{SHA: "cccccccccccc", Subject: "Merge branch 'main' into feature"})
 	expect(t, signoff(Input{Commits: good}, dco), Pass, "all 1 commits")
-	r := signoff(Input{Commits: bad, Base: "main"}, dco)
+	r := signoff(Input{Commits: bad, Base: "main", BaseRef: "upstream/main"}, dco)
 	expect(t, r, Fail, "1 of 3 commits")
 	if !strings.Contains(strings.Join(r.Details, "\n"), "bbbbbbbbbb two") {
 		t.Errorf("details should list the unsigned commit: %v", r.Details)
 	}
+	// The fix hint uses the ref that was compared, not the bare branch name.
+	if last := r.Details[len(r.Details)-1]; last != "Fix with: git rebase --signoff upstream/main" {
+		t.Errorf("hint = %q", last)
+	}
+	// A merge with a custom message is still a merge (two parents).
+	merge := []gitrepo.Commit{{SHA: "e", Subject: "sync with upstream", Parents: 2}}
+	expect(t, signoff(Input{Commits: append(good, merge...)}, dco), Pass, "")
 	expect(t, signoff(Input{}, dco), Manual, "no commits")
 	expect(t, signoff(Input{Commits: bad}, nil), Skip, "")
 	// A "Signed-off-by" mention mid-sentence is not a trailer.
@@ -86,7 +101,9 @@ func TestChangeset(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect(t, changeset(Input{RepoDir: withDir, Changed: []string{"src/a.ts"}}, nil), Fail, "adds none")
-	expect(t, changeset(Input{RepoDir: withDir, Changed: []string{".changeset/README.md"}}, nil), Fail, "adds none")
+	expect(t, changeset(Input{RepoDir: withDir, Changed: []string{"src/a.ts", ".changeset/README.md"}}, nil), Fail, "adds none")
+	// Docs- or CI-only branches get a warning, not a failure.
+	expect(t, changeset(Input{RepoDir: withDir, Changed: []string{"docs/x.md", ".github/workflows/ci.yml"}}, nil), Manual, "no source files")
 	expect(t, changeset(Input{RepoDir: withDir, Changed: []string{"src/a.ts", ".changeset/brave-cat.md"}}, nil), Pass, ".changeset/brave-cat.md")
 }
 
@@ -109,6 +126,33 @@ func TestPRTemplate(t *testing.T) {
 	expect(t, prTemplate(Input{}, nil), Skip, "")
 }
 
+func tmplInput(tmpl, body string) Input {
+	return Input{Sources: []sources.Source{{Kind: sources.PRTemplate, Path: ".github/pull_request_template.md",
+		Lines: strings.Split(tmpl, "\n")}}, Body: body, HasBody: true}
+}
+
+func TestPRTemplateParentHeading(t *testing.T) {
+	tmpl := "## Summary\n\n## Checklist\n### Tests\nDescribe tests\n"
+	body := "## Summary\nFixed it\n## Checklist\n### Tests\nAdded unit test\n"
+	expect(t, prTemplate(tmplInput(tmpl, body), nil), Pass, "all 2 template sections")
+}
+
+func TestPRTemplateFencedHash(t *testing.T) {
+	tmpl := "## Summary\n\n## How to test\n```sh\n# run the suite\nmake test\n```\n"
+	body := "## Summary\nFixed it\n## How to test\nRan make test.\n```sh\n# not a heading either\n```\n"
+	expect(t, prTemplate(tmplInput(tmpl, body), nil), Pass, "all 2 template sections")
+}
+
+func TestPRTemplateCheckboxOnly(t *testing.T) {
+	tmpl := "## Summary\n\n## Checklist\n- [ ] docs updated\n- [ ] changelog entry\n"
+	body := "## Summary\nFixed it\n## Checklist\n- [ ] docs updated\n- [ ] changelog entry\n"
+	r := prTemplate(tmplInput(tmpl, body), nil)
+	expect(t, r, Manual, "1 of 2 template checklists are untouched")
+	if !strings.Contains(strings.Join(r.Details, "\n"), "2 checklist boxes are still unticked") {
+		t.Errorf("unticked count missing: %v", r.Details)
+	}
+}
+
 func TestTestsTouched(t *testing.T) {
 	tr := []rules.Requirement{req(rules.TestsRequired, "add tests")}
 	expect(t, testsTouched(Input{Changed: []string{"README.md"}}, tr), Pass, "no source files")
@@ -117,6 +161,17 @@ func TestTestsTouched(t *testing.T) {
 	expect(t, testsTouched(Input{Changed: []string{"lib/x.py", "tests/test_x.py"}}, tr), Pass, "")
 	expect(t, testsTouched(Input{Changed: []string{"pkg/a.go"}}, tr), Manual, "no test files")
 	expect(t, testsTouched(Input{Changed: []string{"pkg/a.go"}}, nil), Skip, "")
+
+	// The count is taken before the list is cut down for display.
+	var many []string
+	for _, n := range "abcdefghij" {
+		many = append(many, "pkg/"+string(n)+".go")
+	}
+	r := testsTouched(Input{Changed: many}, tr)
+	expect(t, r, Manual, "10 source files changed")
+	if !strings.HasSuffix(r.Details[0], ", ...") {
+		t.Errorf("list not cut: %q", r.Details[0])
+	}
 }
 
 func TestAIDisclosure(t *testing.T) {
@@ -130,6 +185,15 @@ func TestAIDisclosure(t *testing.T) {
 	expect(t, aiDisclosure(Input{AIUsed: true, HasBody: true, Body: "Written with help from Claude Code."}, policy), Pass, "mentions AI use")
 	// Without --ai-used, the tool never fails a contributor over disclosure.
 	expect(t, aiDisclosure(Input{HasBody: true, Body: "Plain."}, policy), Manual, "")
+	// A template comment left in the body is not a disclosure.
+	expect(t, aiDisclosure(Input{AIUsed: true, HasBody: true, Body: "## Summary\nFix crash.\n<!-- If you used AI tools, say which. -->\n"}, policy), Fail, "")
+	// Ordinary words don't count.
+	for _, b := range []string{"Fixes the cursor jumping when typing.", "Regenerated the generated code.", "Assisted by Bob."} {
+		expect(t, aiDisclosure(Input{AIUsed: true, HasBody: true, Body: b}, policy), Fail, "")
+	}
+	for _, b := range []string{"AI-assisted: used Cursor IDE for the refactor.", "Drafted with ChatGPT.", "Parts written with an LLM."} {
+		expect(t, aiDisclosure(Input{AIUsed: true, HasBody: true, Body: b}, policy), Pass, "")
+	}
 }
 
 func TestLinkedIssue(t *testing.T) {
@@ -143,6 +207,26 @@ func TestLinkedIssue(t *testing.T) {
 	expect(t, linkedIssue(Input{HasBody: true, Body: "Fixes #42", Issue: 42}, nil), Pass, "closes #42")
 	expect(t, linkedIssue(Input{HasBody: true, Body: "Fixes #41", Issue: 42}, nil), Fail, "doesn't reference #42")
 	expect(t, linkedIssue(Input{HasBody: true, Body: "related to #42", Issue: 42}, nil), Manual, "mentions #42")
+
+	// A closing ref to another repo doesn't close this repo's issue.
+	own := Input{HasBody: true, Issue: 12, Slug: "acme/w"}
+	own.Body = "Fixes other/repo#12"
+	expect(t, linkedIssue(own, nil), Fail, "doesn't reference #12")
+	own.Body = "Fixes acme/w#12"
+	expect(t, linkedIssue(own, nil), Pass, "closes #12")
+	own.Body = "Closes https://github.com/other/repo/issues/12"
+	expect(t, linkedIssue(own, nil), Fail, "doesn't reference #12")
+	own.Body = "Closes https://github.com/Acme/W/issues/12"
+	expect(t, linkedIssue(own, nil), Pass, "closes #12")
+	// Refs inside comments don't count.
+	own.Body = "<!-- Fixes #12 -->"
+	expect(t, linkedIssue(own, nil), Fail, "")
+	// With --online, a closed issue or a PR number is reported.
+	own.Body = "Fixes #12"
+	own.IssueInfo = &github.Issue{Number: 12, State: "closed"}
+	expect(t, linkedIssue(own, nil), Fail, "#12 is closed")
+	own.IssueInfo = &github.Issue{Number: 12, State: "open", IsPR: true}
+	expect(t, linkedIssue(own, nil), Fail, "is a pull request")
 }
 
 func TestAssignment(t *testing.T) {
@@ -158,6 +242,8 @@ func TestAssignment(t *testing.T) {
 	expect(t, assignment(Input{Issue: 7, Online: true, IssueInfo: mine}, as), Manual, "make sure that's you")
 	expect(t, assignment(Input{Issue: 7, Online: true, IssueInfo: mine, User: "alice"}, as), Pass, "assigned to you")
 	expect(t, assignment(Input{Issue: 7, Online: true, IssueInfo: mine, User: "bob"}, as), Fail, "not bob")
+	closed := &github.Issue{Number: 7, State: "closed", Assignees: []string{"alice"}}
+	expect(t, assignment(Input{Issue: 7, Online: true, IssueInfo: closed, User: "alice"}, as), Fail, "#7 is closed")
 }
 
 func TestRunAndManual(t *testing.T) {

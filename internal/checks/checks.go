@@ -45,7 +45,9 @@ type Input struct {
 	Reqs       []rules.Requirement
 	Sources    []sources.Source
 	Base       string // branch compared against
+	BaseRef    string // ref actually used, e.g. upstream/main
 	BaseOrigin string // "--base", "documented target" or "default branch"
+	Slug       string // owner/repo of the GitHub remote, if any
 	Commits    []gitrepo.Commit
 	Changed    []string
 	Body       string
@@ -120,12 +122,19 @@ func baseBranch(in Input, reqs []rules.Requirement) Result {
 		return skip(name, "the docs don't name a target branch")
 	}
 	quoted := "`" + strings.Join(documented, "`, `") + "`"
+	var d []string
+	if len(documented) > 1 {
+		d = append(d, "The docs mention more than one branch ("+quoted+"). Read the lines below to see which applies to your change.")
+	}
+	if in.BaseOrigin != "--base" {
+		// The base was picked from the docs, so comparing it with the docs
+		// proves nothing. Say what was assumed instead.
+		return Result{Check: name, Status: Manual,
+			Summary: fmt.Sprintf("assumed `%s` from the docs; pass --base if you're targeting something else", in.Base),
+			Details: d, Evidence: ev}
+	}
 	if seen[in.Base] {
 		s := fmt.Sprintf("comparing against `%s` (%s), which the docs name as a target", in.Base, in.BaseOrigin)
-		var d []string
-		if len(documented) > 1 {
-			d = append(d, "The docs mention more than one branch ("+quoted+"). Read the lines below to see which applies to your change.")
-		}
 		return Result{Check: name, Status: Pass, Summary: s, Details: d, Evidence: ev}
 	}
 	return Result{Check: name, Status: Fail,
@@ -155,16 +164,20 @@ func signoff(in Input, reqs []rules.Requirement) Result {
 		}
 	}
 	if len(bad) > 0 {
+		ref := in.BaseRef
+		if ref == "" {
+			ref = in.Base
+		}
 		return Result{Check: name, Status: Fail,
 			Summary:  fmt.Sprintf("%d of %d commits have no Signed-off-by line", len(bad), len(in.Commits)),
-			Details:  append(bad, "Fix with: git rebase --signoff "+in.Base),
+			Details:  append(bad, "Fix with: git rebase --signoff "+ref),
 			Evidence: ev}
 	}
 	return Result{Check: name, Status: Pass, Summary: fmt.Sprintf("all %d commits are signed off", len(in.Commits)), Evidence: ev}
 }
 
 func isMerge(c gitrepo.Commit) bool {
-	return strings.HasPrefix(c.Subject, "Merge branch ") || strings.HasPrefix(c.Subject, "Merge pull request ") ||
+	return c.Parents > 1 || strings.HasPrefix(c.Subject, "Merge branch ") || strings.HasPrefix(c.Subject, "Merge pull request ") ||
 		strings.HasPrefix(c.Subject, "Merge remote-tracking branch ")
 }
 
@@ -239,29 +252,55 @@ func changeset(in Input, reqs []rules.Requirement) Result {
 			return Result{Check: name, Status: Pass, Summary: "the branch adds " + f, Evidence: ev}
 		}
 	}
+	code := false
+	for _, f := range in.Changed {
+		if sourceExt[strings.ToLower(path.Ext(f))] {
+			code = true
+			break
+		}
+	}
+	if !code {
+		// Docs- or CI-only changes often don't need one.
+		return Result{Check: name, Status: Manual, Summary: "the repo uses changesets but the branch changes no source files; add one if the change is user-facing",
+			Evidence: ev}
+	}
 	return Result{Check: name, Status: Fail, Summary: "the repo uses changesets (.changeset/) but the branch adds none",
 		Details: []string{"Add one with the repo's changeset command (usually `npx changeset`)."}, Evidence: ev}
 }
 
 var (
-	mdHeadingRe   = regexp.MustCompile(`^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$`)
+	mdHeadingRe   = regexp.MustCompile(`^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$`)
+	fenceRe       = regexp.MustCompile("^\\s{0,3}(```|~~~)")
 	htmlCommentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
 	uncheckedRe   = regexp.MustCompile(`(?m)^\s*[-*]\s+\[ \]`)
+	checkboxRe    = regexp.MustCompile(`^\s*[-*]\s+\[[ xX]\]`)
 )
 
 type section struct {
 	title, body string
-	line        int
+	line, level int
 }
 
+// splitSections cuts markdown into sections at ATX headings. Lines inside
+// fenced code blocks are never headings (a "# comment" in a shell snippet).
 func splitSections(text string) []section {
 	var out []section
 	cur := -1
+	fence := ""
 	for i, l := range strings.Split(text, "\n") {
-		if m := mdHeadingRe.FindStringSubmatch(l); m != nil {
-			out = append(out, section{title: m[1], line: i + 1})
-			cur = len(out) - 1
-			continue
+		if m := fenceRe.FindStringSubmatch(l); m != nil {
+			switch {
+			case fence == "":
+				fence = m[1]
+			case fence == m[1]:
+				fence = ""
+			}
+		} else if fence == "" {
+			if m := mdHeadingRe.FindStringSubmatch(l); m != nil {
+				out = append(out, section{title: m[2], line: i + 1, level: len(m[1])})
+				cur = len(out) - 1
+				continue
+			}
 		}
 		if cur >= 0 {
 			out[cur].body += l + "\n"
@@ -323,31 +362,69 @@ func prTemplate(in Input, reqs []rules.Requirement) Result {
 	for _, s := range splitSections(in.Body) {
 		got[normTitle(s.title)] = meaningful(s.body)
 	}
-	var missing, empty []string
-	for _, w := range want {
+	var missing, empty, boxes []string
+	checked := 0
+	for i, w := range want {
+		wantBody := meaningful(w.body)
+		if wantBody == "" && i+1 < len(want) && want[i+1].level > w.level {
+			// A parent heading like "## Checklist" over "### Tests": its
+			// subsections are checked, it has nothing of its own.
+			continue
+		}
+		checked++
+		loc := fmt.Sprintf("%q (%s:%d)", w.title, tmpl.Path, w.line)
 		body, ok := got[normTitle(w.title)]
 		switch {
 		case !ok:
-			missing = append(missing, fmt.Sprintf("%q (%s:%d)", w.title, tmpl.Path, w.line))
-		case body == "" || body == meaningful(w.body):
-			empty = append(empty, fmt.Sprintf("%q (%s:%d)", w.title, tmpl.Path, w.line))
+			missing = append(missing, loc)
+		case body == "":
+			empty = append(empty, loc)
+		case body == wantBody && checkboxOnly(w.body):
+			// Unticked boxes may be fine (not every item applies), so
+			// this is for the author to look at, not a failure.
+			boxes = append(boxes, loc)
+		case body == wantBody:
+			empty = append(empty, loc)
 		}
 	}
-	if n := len(uncheckedRe.FindAllString(in.Body, -1)); n > 0 {
+	if n := len(uncheckedRe.FindAllString(htmlCommentRe.ReplaceAllString(in.Body, ""), -1)); n > 0 {
 		details = append(details, fmt.Sprintf("%d checklist boxes are still unticked.", n))
 	}
-	if len(missing)+len(empty) > 0 {
-		for _, m := range missing {
-			details = append(details, "missing section "+m)
-		}
-		for _, e := range empty {
-			details = append(details, "section left empty or unchanged "+e)
-		}
+	for _, m := range missing {
+		details = append(details, "missing section "+m)
+	}
+	for _, e := range empty {
+		details = append(details, "section left empty or unchanged "+e)
+	}
+	for _, b := range boxes {
+		details = append(details, "checklist left as in the template "+b)
+	}
+	switch {
+	case len(missing)+len(empty) > 0:
 		return Result{Check: name, Status: Fail,
-			Summary: fmt.Sprintf("%d of %d template sections missing or empty", len(missing)+len(empty), len(want)),
+			Summary: fmt.Sprintf("%d of %d template sections missing or empty", len(missing)+len(empty), checked),
+			Details: details, Evidence: ev}
+	case len(boxes) > 0:
+		return Result{Check: name, Status: Manual,
+			Summary: fmt.Sprintf("%d of %d template checklists are untouched; tick what applies", len(boxes), checked),
 			Details: details, Evidence: ev}
 	}
-	return Result{Check: name, Status: Pass, Summary: fmt.Sprintf("all %d template sections are filled in", len(want)), Details: details, Evidence: ev}
+	return Result{Check: name, Status: Pass, Summary: fmt.Sprintf("all %d template sections are filled in", checked), Details: details, Evidence: ev}
+}
+
+// checkboxOnly reports whether a section is nothing but "- [ ]" items.
+func checkboxOnly(body string) bool {
+	n := 0
+	for _, l := range strings.Split(htmlCommentRe.ReplaceAllString(body, ""), "\n") {
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		if !checkboxRe.MatchString(l) {
+			return false
+		}
+		n++
+	}
+	return n > 0
 }
 
 var (
@@ -381,19 +458,23 @@ func testsTouched(in Input, reqs []rules.Requirement) Result {
 	case len(tests) > 0:
 		return Result{Check: name, Status: Pass, Summary: fmt.Sprintf("%d source and %d test files changed", len(src), len(tests)), Evidence: ev}
 	}
+	n := len(src)
 	sort.Strings(src)
 	if len(src) > 5 {
 		src = append(src[:5], "...")
 	}
 	return Result{Check: name, Status: Manual,
-		Summary:  fmt.Sprintf("%d source files changed but no test files; the repo asks for tests", len(src)),
+		Summary:  fmt.Sprintf("%d source files changed but no test files; the repo asks for tests", n),
 		Details:  append([]string{"Changed: " + strings.Join(src, ", ")}, "Add tests, or say in the PR why none are needed."),
 		Evidence: ev}
 }
 
 var (
 	disclosureDocRe = regexp.MustCompile(`(?i)disclos|must (?:state|mention|say|note|indicate)|label|designate|mark (?:it|them|which)|human[- ]written`)
-	aiMentionRe     = regexp.MustCompile(`(?i)\bAI\b|\bLLMs?\b|copilot|claude|chatgpt|\bgpt-?\d|gemini|cursor|codex|generated|assisted`)
+	// Only words that mean AI on their own. "cursor", "generated" and
+	// "assisted" turn up in ordinary PR text, so they need "AI" next to them
+	// (which \bAI\b already catches) or a tool-like word after them.
+	aiMentionRe = regexp.MustCompile(`(?i)\bAI\b|\bLLMs?\b|copilot|\bclaude\b|chatgpt|\bgpt-?\d|\bgemini\b|\bcodex\b|\bcursor (?:ai|ide|editor|agent)\b`)
 )
 
 func aiDisclosure(in Input, reqs []rules.Requirement) Result {
@@ -419,16 +500,52 @@ func aiDisclosure(in Input, reqs []rules.Requirement) Result {
 	if !in.HasBody {
 		return Result{Check: name, Status: Manual, Summary: "you used AI tools and the repo asks for disclosure; pass --body FILE to check the description", Details: []string{readIt}, Evidence: ev}
 	}
-	if aiMentionRe.MatchString(in.Body) {
+	// Template comments like "<!-- say if you used AI -->" don't count.
+	if aiMentionRe.MatchString(meaningful(in.Body)) {
 		return Result{Check: name, Status: Pass, Summary: "the PR description mentions AI use; check it says what the policy asks", Details: []string{readIt}, Evidence: ev}
 	}
 	return Result{Check: name, Status: Fail, Summary: "you used AI tools, the repo asks for disclosure, and the PR description doesn't mention it", Details: []string{readIt}, Evidence: ev}
 }
 
 var (
-	closingRefRe = regexp.MustCompile(`(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:[\w.-]+/[\w.-]+)?#(\d+)|\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+https://github\.com/[\w.-]+/[\w.-]+/issues/(\d+)`)
-	anyRefRe     = regexp.MustCompile(`#(\d+)\b|/issues/(\d+)\b`)
+	// Groups: 1 owner/repo, 2 number, 3 owner/repo (URL form), 4 number.
+	closingRefRe = regexp.MustCompile(`(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+([\w.-]+/[\w.-]+)?#(\d+)|\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)`)
+	anyRefRe     = regexp.MustCompile(`([\w.-]+/[\w.-]+)?#(\d+)\b|github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)\b`)
 )
+
+// issueRefs returns the issue numbers re finds in body. With own set, refs
+// qualified with another owner/repo are left out.
+func issueRefs(re *regexp.Regexp, body, own string, ownOnly bool) map[int]bool {
+	refs := map[int]bool{}
+	for _, m := range re.FindAllStringSubmatch(body, -1) {
+		for i := 1; i+1 < len(m); i += 2 {
+			if m[i+1] == "" {
+				continue
+			}
+			if ownOnly && m[i] != "" && !strings.EqualFold(m[i], own) {
+				continue
+			}
+			if n, err := strconv.Atoi(m[i+1]); err == nil {
+				refs[n] = true
+			}
+		}
+	}
+	return refs
+}
+
+// issueProblem says what's wrong with the looked-up issue, if anything.
+func issueProblem(in Input) string {
+	if in.IssueInfo == nil {
+		return ""
+	}
+	switch {
+	case in.IssueInfo.IsPR:
+		return fmt.Sprintf("#%d is a pull request, not an issue", in.IssueInfo.Number)
+	case strings.EqualFold(in.IssueInfo.State, "closed"):
+		return fmt.Sprintf("#%d is closed", in.IssueInfo.Number)
+	}
+	return ""
+}
 
 func linkedIssue(in Input, reqs []rules.Requirement) Result {
 	const name = "linked-issue"
@@ -439,31 +556,24 @@ func linkedIssue(in Input, reqs []rules.Requirement) Result {
 	if !in.HasBody {
 		return Result{Check: name, Status: Manual, Summary: "pass --body FILE to check the description links the issue", Evidence: ev}
 	}
-	refs := map[int]bool{}
-	for _, m := range closingRefRe.FindAllStringSubmatch(in.Body, -1) {
-		for _, g := range m[1:] {
-			if n, err := strconv.Atoi(g); err == nil {
-				refs[n] = true
-			}
-		}
-	}
+	body := htmlCommentRe.ReplaceAllString(in.Body, "")
 	if in.Issue != 0 {
-		if refs[in.Issue] {
+		if p := issueProblem(in); p != "" {
+			return Result{Check: name, Status: Fail, Summary: p, Evidence: ev}
+		}
+		if issueRefs(closingRefRe, body, in.Slug, true)[in.Issue] {
 			return Result{Check: name, Status: Pass, Summary: fmt.Sprintf("the description closes #%d", in.Issue), Evidence: ev}
 		}
-		for _, m := range anyRefRe.FindAllStringSubmatch(in.Body, -1) {
-			for _, g := range m[1:] {
-				if n, _ := strconv.Atoi(g); n == in.Issue {
-					return Result{Check: name, Status: Manual, Summary: fmt.Sprintf("the description mentions #%d but without a closing keyword (Fixes/Closes)", in.Issue), Evidence: ev}
-				}
-			}
+		// Without a known slug, a qualified mention might be this repo.
+		if issueRefs(anyRefRe, body, in.Slug, in.Slug != "")[in.Issue] {
+			return Result{Check: name, Status: Manual, Summary: fmt.Sprintf("the description mentions #%d but without a closing keyword (Fixes/Closes)", in.Issue), Evidence: ev}
 		}
 		return Result{Check: name, Status: Fail, Summary: fmt.Sprintf("the description doesn't reference #%d", in.Issue), Evidence: ev}
 	}
-	if len(refs) > 0 {
+	if len(issueRefs(closingRefRe, body, "", false)) > 0 {
 		return Result{Check: name, Status: Pass, Summary: "the description links an issue with a closing keyword", Evidence: ev}
 	}
-	if anyRefRe.MatchString(in.Body) {
+	if anyRefRe.MatchString(body) {
 		return Result{Check: name, Status: Manual, Summary: "the description mentions an issue but without a closing keyword (Fixes/Closes)", Evidence: ev}
 	}
 	return Result{Check: name, Status: Fail, Summary: "the repo asks PRs to reference an issue; the description has none", Evidence: ev}
@@ -486,6 +596,9 @@ func assignment(in Input, reqs []rules.Requirement) Result {
 		return Result{Check: name, Status: Manual, Summary: "no GitHub remote found to look the issue up", Evidence: ev}
 	}
 	is := in.IssueInfo
+	if p := issueProblem(in); p != "" {
+		return Result{Check: name, Status: Fail, Summary: p, Evidence: ev}
+	}
 	if len(is.Assignees) == 0 {
 		return Result{Check: name, Status: Fail, Summary: fmt.Sprintf("#%d has no assignee, and the repo asks you to wait to be assigned", is.Number), Evidence: ev}
 	}

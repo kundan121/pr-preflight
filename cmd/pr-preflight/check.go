@@ -15,6 +15,12 @@ import (
 	"github.com/kundan121/pr-preflight/internal/sources"
 )
 
+// Exit codes for check. 2 (usage error) is returned inline.
+const (
+	exitFail  = 1 // a check failed
+	exitError = 3 // pr-preflight itself hit an error
+)
+
 // githubAPI is the API base URL; tests point it at a local server.
 var githubAPI = "https://api.github.com"
 
@@ -62,7 +68,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	srcs, err := sources.Collect(path)
 	if err != nil {
 		fmt.Fprintf(stderr, "pr-preflight check: %v\n", err)
-		return 1
+		return exitError
 	}
 	in.Sources = srcs
 	in.Reqs = rules.Extract(srcs, rules.Options{DefaultBranch: *defBranch})
@@ -89,20 +95,20 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "pr-preflight check: %v (try: git fetch origin %s)\n", err, in.Base)
 		return 2
 	}
+	in.BaseRef = baseRef
 	if in.Commits, err = repo.Commits(baseRef); err != nil {
 		fmt.Fprintf(stderr, "pr-preflight check: %v\n", err)
-		return 1
+		return exitError
 	}
 	if in.Changed, err = repo.ChangedFiles(baseRef); err != nil {
 		fmt.Fprintf(stderr, "pr-preflight check: %v\n", err)
-		return 1
+		return exitError
 	}
 
-	if *online && *issue != 0 {
-		if slug := repo.GitHubSlug(); slug != "" {
-			c := &github.Client{BaseURL: githubAPI, Token: os.Getenv("GITHUB_TOKEN")}
-			in.IssueInfo, in.IssueErr = c.Issue(context.Background(), slug, *issue)
-		}
+	in.Slug = repo.GitHubSlug()
+	if *online && *issue != 0 && in.Slug != "" {
+		c := &github.Client{BaseURL: githubAPI, Token: os.Getenv("GITHUB_TOKEN")}
+		in.IssueInfo, in.IssueErr = c.Issue(context.Background(), in.Slug, *issue)
 	}
 
 	rs := checks.Run(in)
@@ -115,10 +121,10 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "pr-preflight check: %v\n", err)
-		return 1
+		return exitError
 	}
 	if checks.HasFailure(rs) {
-		return 1
+		return exitFail
 	}
 	return 0
 }

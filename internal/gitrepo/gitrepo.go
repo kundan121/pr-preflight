@@ -21,6 +21,7 @@ type Repo struct {
 // Commit is one commit on the branch.
 type Commit struct {
 	SHA     string
+	Parents int // 2 or more for a merge commit
 	Subject string
 	Body    string // full message without the subject line
 }
@@ -88,7 +89,7 @@ func (r Repo) ResolveBase(branch string) (string, error) {
 // Commits lists commits reachable from HEAD but not from base, oldest first.
 func (r Repo) Commits(base string) ([]Commit, error) {
 	const sep = "\x1e"
-	out, err := r.git("log", "--reverse", "--format=%H%x1f%B"+sep, base+"..HEAD")
+	out, err := r.git("log", "--reverse", "--format=%H%x1f%P%x1f%B"+sep, base+"..HEAD")
 	if err != nil {
 		return nil, err
 	}
@@ -98,21 +99,26 @@ func (r Repo) Commits(base string) ([]Commit, error) {
 		if rec == "" {
 			continue
 		}
-		sha, msg, ok := strings.Cut(rec, "\x1f")
+		sha, rest, ok := strings.Cut(rec, "\x1f")
+		if !ok {
+			continue
+		}
+		parents, msg, ok := strings.Cut(rest, "\x1f")
 		if !ok {
 			continue
 		}
 		msg = strings.TrimRight(msg, "\n")
 		subject, body, _ := strings.Cut(msg, "\n")
-		cs = append(cs, Commit{SHA: sha, Subject: strings.TrimSpace(subject), Body: strings.TrimSpace(body)})
+		cs = append(cs, Commit{SHA: sha, Parents: len(strings.Fields(parents)), Subject: strings.TrimSpace(subject), Body: strings.TrimSpace(body)})
 	}
 	return cs, nil
 }
 
-// ChangedFiles lists files changed on the branch since it left base
-// (merge-base diff, like a PR's "Files changed" tab).
+// ChangedFiles lists files added or modified on the branch since it left
+// base (merge-base diff, like a PR's "Files changed" tab). Deleted files are
+// left out: deleting a test or a changeset shouldn't count as adding one.
 func (r Repo) ChangedFiles(base string) ([]string, error) {
-	out, err := r.git("diff", "--name-only", "--no-renames", base+"...HEAD")
+	out, err := r.git("diff", "--name-only", "--no-renames", "--diff-filter=d", base+"...HEAD")
 	if err != nil {
 		return nil, err
 	}

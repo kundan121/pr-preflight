@@ -53,6 +53,22 @@ func TestRepo(t *testing.T) {
 		t.Errorf("ChangedFiles = %v", files)
 	}
 
+	// Deleted files are not "changed" for the checks; a merge commit with a
+	// custom message is still seen as a merge.
+	testgit.Git(t, dir, "rm", "-q", "main.go")
+	testgit.Git(t, dir, "commit", "-q", "-m", "drop main.go")
+	testgit.Git(t, dir, "checkout", "-q", "-b", "side", "HEAD~1")
+	testgit.Commit(t, dir, "side work", map[string]string{"side.go": "package main\n"})
+	testgit.Git(t, dir, "checkout", "-q", "feature")
+	testgit.Git(t, dir, "merge", "-q", "--no-ff", "-m", "sync with side", "side")
+	if files, _ = r.ChangedFiles(ref); !slices.Equal(files, []string{"README.md", "side.go", "thing.go"}) {
+		t.Errorf("ChangedFiles after delete = %v", files)
+	}
+	cs, _ = r.Commits(ref)
+	if last := cs[len(cs)-1]; last.Subject != "sync with side" || last.Parents != 2 || cs[0].Parents != 1 {
+		t.Errorf("merge commit = %+v, first parents %d", last, cs[0].Parents)
+	}
+
 	if got := r.GitHubSlug(); got != "" {
 		t.Errorf("GitHubSlug with a local origin = %q, want empty", got)
 	}

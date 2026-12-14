@@ -51,8 +51,11 @@ target, or `--base`, or the default branch. Then it reports:
   squash rules, commands to run...), with the lines to read.
 
 `--online` looks up the issue's assignee on GitHub (a read-only API call,
-using `GITHUB_TOKEN` if it's set). Nothing else touches the network. The
-exit code is 1 if any check fails.
+using `GITHUB_TOKEN` if it's set). Nothing else touches the network.
+
+Exit codes: 0 if nothing failed (warnings don't count), 1 if a check failed,
+2 for a usage error (bad flag, not a git repo, base branch not found), 3 if
+pr-preflight itself hit an error.
 
 ## Development
 

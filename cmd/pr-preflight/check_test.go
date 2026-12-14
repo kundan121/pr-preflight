@@ -60,7 +60,7 @@ func TestCheckGoodBranch(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Branch `feature` against `develop` (documented target, ref `origin/develop`): 1 commits, 3 files changed.",
-		"✅ base-branch", "✅ dco-signoff", "✅ commit-format", "✅ changeset", "✅ pr-template", "✅ tests-touched", "✅ linked-issue",
+		"⚠️ base-branch: assumed `develop` from the docs", "✅ dco-signoff", "✅ commit-format", "✅ changeset", "✅ pr-template", "✅ tests-touched", "✅ linked-issue",
 		"⚠️ assignment", "⚠️ cla", "CONTRIBUTING.md:6",
 	} {
 		if !strings.Contains(out, want) {
