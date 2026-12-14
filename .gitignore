@@ -1,0 +1,4 @@
+/pr-preflight
+/dist/
+*.test
+*.out
