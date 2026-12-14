@@ -1,6 +1,6 @@
 # Contributing rules found in angular
 
-147 requirements from 36 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
+147 requirements from 24 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
 
 ## target-branch (auto-checkable)
 

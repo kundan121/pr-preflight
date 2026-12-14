@@ -1,6 +1,6 @@
 # Contributing rules found in codex-lb
 
-79 requirements from 17 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
+79 requirements from 3 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
 
 ## target-branch (auto-checkable)
 
@@ -10,10 +10,8 @@
   `target-branch-2` .github/CONTRIBUTING.md:210
 - Local `codex review --base origin/main` runs remain an encouraged extra
   `target-branch-3` .github/CONTRIBUTING.md:224
-  **Note:** documented target "origin/main" differs from the default branch "main"
 - Local `uv run pytest` / `uv run ruff` / `codex review --base origin/main`
   `target-branch-4` AGENTS.md:79
-  **Note:** documented target "origin/main" differs from the default branch "main"
 
 ## ai-disclosure (auto-checkable)
 

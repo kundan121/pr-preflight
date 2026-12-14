@@ -99,3 +99,42 @@ func TestProse(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectSkipsSymlinks(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	write(t, outside, "secret.json", "outside the repo\n")
+	write(t, outside, "CONTRIBUTING.md", "outside\n")
+	if err := os.MkdirAll(filepath.Join(root, ".changeset"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	links := map[string]string{
+		filepath.Join(root, ".changeset", "config.json"): filepath.Join(outside, "secret.json"),
+		filepath.Join(root, "docs"):                      outside,
+	}
+	for link, target := range links {
+		if err := os.Symlink(target, link); err != nil {
+			t.Skipf("symlinks not supported here: %v", err)
+		}
+	}
+	srcs, err := Collect(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(srcs) != 0 {
+		t.Errorf("symlinked files were collected: %+v", srcs)
+	}
+}
+
+func TestRuleSource(t *testing.T) {
+	for _, k := range []Kind{Workflow, Makefile, CodeOfConduct} {
+		if k.RuleSource() {
+			t.Errorf("%s should not count as a rule source yet", k)
+		}
+	}
+	for _, k := range []Kind{Contributing, PRTemplate, Changeset, DCO, GitHooks} {
+		if !k.RuleSource() {
+			t.Errorf("%s should count as a rule source", k)
+		}
+	}
+}

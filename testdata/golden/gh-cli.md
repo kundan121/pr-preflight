@@ -1,6 +1,6 @@
 # Contributing rules found in gh-cli
 
-40 requirements from 20 files. Default branch: `trunk`. Each one points at the line it came from; read the line before acting on it.
+40 requirements from 3 files. Default branch: `trunk`. Each one points at the line it came from; read the line before acting on it.
 
 ## ai-disclosure (auto-checkable)
 

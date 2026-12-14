@@ -1,6 +1,6 @@
 # Contributing rules found in docker-cli
 
-48 requirements from 14 files. Default branch: `master`. Each one points at the line it came from; read the line before acting on it.
+48 requirements from 2 files. Default branch: `master`. Each one points at the line it came from; read the line before acting on it.
 
 ## target-branch (auto-checkable)
 

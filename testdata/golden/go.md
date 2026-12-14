@@ -1,6 +1,6 @@
 # Contributing rules found in go
 
-11 requirements from 3 files. Default branch: `master`. Each one points at the line it came from; read the line before acting on it.
+11 requirements from 2 files. Default branch: `master`. Each one points at the line it came from; read the line before acting on it.
 
 ## dco-signoff (auto-checkable)
 

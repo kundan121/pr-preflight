@@ -43,7 +43,9 @@ func TestGolden(t *testing.T) {
 			reqs := rules.Extract(srcs, rules.Options{DefaultBranch: branch})
 			meta := RulesMeta{Path: name, DefaultBranch: branch}
 			for _, s := range srcs {
-				meta.Sources = append(meta.Sources, s.Path)
+				if s.Kind.RuleSource() {
+					meta.Sources = append(meta.Sources, s.Path)
+				}
 			}
 			var got bytes.Buffer
 			if err := RulesMarkdown(&got, meta, reqs); err != nil {

@@ -1,6 +1,6 @@
 # Contributing rules found in electron
 
-35 requirements from 65 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
+35 requirements from 5 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
 
 ## ai-disclosure (auto-checkable)
 

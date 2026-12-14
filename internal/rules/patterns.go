@@ -69,4 +69,10 @@ var imperative = re(`^(?:add|run|use|write|update|include|create|open|fork|sign|
 var relevantHeading = re(`pull request|\bprs?\b|before (?:you )?submit|submitting|commit|contribut|checklist|guideline|review|testing|\bai\b|policy|requirement|patch|merge|sign|cla|dco|workflow|process|convention`)
 
 // branchRe pulls the branch name out of a target-branch line.
-var branchRe = re("(?:against|target(?:s|ing)?|onto|on top of|based on|branch(?:ed)? (?:off|from)|(?:create|make) your branch from|submit(?:ted)? to|merged? into|open(?:ed)? (?:pull requests? |prs? )?(?:to|on)) (?:the )?[`'\"]?(" + branchNames + `)\b|--base[ =]['"]?([\w./-]+)`)
+// The text right after the branch word is captured so branchOf can reject
+// mentions that aren't branches ("the main repository", "next@canary").
+var branchRe = re("(?:against|target(?:s|ing)?|onto|on top of|based on|branch(?:ed)? (?:off|from)|(?:create|make) your branch from|submit(?:ted)? to|merged? into|open(?:ed)? (?:pull requests? |prs? )?(?:to|on)) (?:the )?([`'\"]?)(" + branchNames + `)\b(.{0,24})|--base[ =]['"]?([\w./-]+)`)
+
+// notBranch rejects a branch word followed by something that shows it is
+// a repo, server, release or package name rather than a branch.
+var notBranch = re("^[`'\"]?(?:[@/-]\\w|\\s+(?:[`'\"]|repo\\b|repos\\b|repository|server|release|version|build|channel|site|website|project|package|tag|instance|docs|documentation|codebase|api|environment|image|app))")

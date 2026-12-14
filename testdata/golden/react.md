@@ -1,6 +1,6 @@
 # Contributing rules found in react
 
-13 requirements from 30 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
+13 requirements from 3 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
 
 ## target-branch (auto-checkable)
 

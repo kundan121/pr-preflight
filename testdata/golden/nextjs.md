@@ -1,6 +1,6 @@
 # Contributing rules found in nextjs
 
-99 requirements from 51 files. Default branch: `canary`. Each one points at the line it came from; read the line before acting on it.
+97 requirements from 19 files. Default branch: `canary`. Each one points at the line it came from; read the line before acting on it.
 
 ## target-branch (auto-checkable)
 
@@ -8,14 +8,8 @@
   `target-branch-1` AGENTS.md:431
 - All pull requests should be opened against `canary`.
   `target-branch-2` contributing/core/developing.md:4
-- e2e: Runs against `next dev`, `next start`, and deployed to Vercel.
-  `target-branch-3` contributing/core/testing.md:52-54
-  **Note:** documented target "next" differs from the default branch "canary"
 - This channel is published early based on the `canary` branch. It holds all changes that are waiting to be published to the stable channel.
-  `target-branch-4` contributing/repository/release-channels-publishing.md:17
-- The issue is not verified against the `next@canary` release. The canary version of Next.js ships daily and includes all features and fixes that have not been released to the stable version yet. Think...
-  `target-branch-5` contributing/repository/triaging.md:35
-  **Note:** documented target "next" differs from the default branch "canary"
+  `target-branch-3` contributing/repository/release-channels-publishing.md:17
 
 ## dco-signoff (auto-checkable)
 

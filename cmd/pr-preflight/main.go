@@ -88,7 +88,9 @@ func runRules(args []string, stdout, stderr io.Writer) int {
 	reqs := rules.Extract(srcs, rules.Options{DefaultBranch: *defBranch})
 	meta := report.RulesMeta{Path: path, DefaultBranch: *defBranch, Sources: []string{}}
 	for _, s := range srcs {
-		meta.Sources = append(meta.Sources, s.Path)
+		if s.Kind.RuleSource() {
+			meta.Sources = append(meta.Sources, s.Path)
+		}
 	}
 	if *asJSON {
 		err = report.RulesJSON(stdout, meta, reqs)

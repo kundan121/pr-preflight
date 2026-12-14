@@ -1,6 +1,6 @@
 # Contributing rules found in home-assistant
 
-56 requirements from 25 files. Default branch: `dev`. Each one points at the line it came from; read the line before acting on it.
+56 requirements from 4 files. Default branch: `dev`. Each one points at the line it came from; read the line before acting on it.
 
 ## target-branch (auto-checkable)
 

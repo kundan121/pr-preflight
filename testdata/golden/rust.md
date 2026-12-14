@@ -1,11 +1,6 @@
 # Contributing rules found in rust
 
-27 requirements from 7 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
-
-## target-branch (auto-checkable)
-
-- not need to be made against the main `rust-lang/rust` repository (e.g. a
-  `target-branch-1` CONTRIBUTING.md:21
+26 requirements from 3 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
 
 ## ai-disclosure (auto-checkable)
 

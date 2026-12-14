@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/kundan121/pr-preflight/internal/sources"
 )
@@ -180,22 +181,43 @@ func fromProse(s sources.Source) []Requirement {
 func categories(text string) []string {
 	var cats []string
 	for _, m := range matchers {
-		if m.re.MatchString(text) {
-			cats = append(cats, m.category)
+		if !m.re.MatchString(text) {
+			continue
 		}
+		// A target-branch hit needs a mention that really names a branch.
+		if m.category == TargetBranch && branchOf(text) == "" {
+			continue
+		}
+		cats = append(cats, m.category)
 	}
 	return cats
 }
 
+// branchOf returns the first branch name the line points PRs at, or "".
 func branchOf(text string) string {
-	m := branchRe.FindStringSubmatch(text)
-	if m == nil {
-		return ""
+	for _, m := range branchRe.FindAllStringSubmatch(text, -1) {
+		// m[1] opening quote, m[2] branch word, m[3] what follows, m[4] --base value.
+		if m[2] != "" {
+			if notBranch.MatchString(m[3]) {
+				continue
+			}
+			// A quoted name must close right away: `develop`, not `next dev`.
+			if m[1] != "" && !strings.HasPrefix(m[3], m[1]) {
+				continue
+			}
+			return strings.ToLower(m[2])
+		}
+		if m[4] != "" {
+			b := strings.TrimRight(m[4], ".,;:)`'\"")
+			for _, remote := range []string{"origin/", "upstream/"} {
+				b = strings.TrimPrefix(b, remote)
+			}
+			if b != "" {
+				return b
+			}
+		}
 	}
-	if m[1] != "" {
-		return strings.ToLower(m[1])
-	}
-	return m[2]
+	return ""
 }
 
 // fromConfig turns tool configs into requirements: the config's presence is
@@ -238,13 +260,21 @@ func fromConfig(s sources.Source) []Requirement {
 
 func newReq(cat, file string, line int, raw, text string) Requirement {
 	if len(text) > maxText {
-		text = strings.TrimSpace(text[:maxText]) + "..."
+		text = strings.TrimSpace(truncate(text, maxText)) + "..."
 	}
-	q := strings.TrimSpace(raw)
-	if len(q) > maxText {
-		q = q[:maxText]
-	}
+	q := truncate(strings.TrimSpace(raw), maxText)
 	return Requirement{Category: cat, Text: text, Evidence: []Evidence{{File: file, Line: line, Quote: q}}}
+}
+
+// truncate cuts s to at most n bytes without splitting a UTF-8 character.
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 // mergeAdjacent folds a requirement into the previous one of the same

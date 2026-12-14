@@ -1,14 +1,11 @@
 # Contributing rules found in kestra
 
-68 requirements from 29 files. Default branch: `develop`. Each one points at the line it came from; read the line before acting on it.
+67 requirements from 4 files. Default branch: `develop`. Each one points at the line it came from; read the line before acting on it.
 
 ## target-branch (auto-checkable)
 
-- The UI builds but the app never mounts: module federation, so the cause is usually workspace resolution rather than the change itself. Verify against a running instance rather than against the dev ser...
-  `target-branch-1` AGENTS.md:425
-  **Note:** documented target "dev" differs from the default branch "develop"
 - Keep the branch rebased on `develop` rather than merged.
-  `target-branch-2` AGENTS.md:470
+  `target-branch-1` AGENTS.md:470
 
 ## ai-disclosure (auto-checkable)
 

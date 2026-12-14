@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/kundan121/pr-preflight/internal/groundtruth"
 	"github.com/kundan121/pr-preflight/internal/sources"
@@ -197,5 +198,54 @@ func TestScoreRepo(t *testing.T) {
 	s := ScoreRepo(reqs, gt)
 	if s.Found != 1 || s.Correct != 1 || s.Recall() != 0.5 || s.Precision() != 0.5 || !slices.Equal(s.Missed, []string{"x-02"}) {
 		t.Errorf("unexpected score %+v", s)
+	}
+}
+
+func TestBranchOf(t *testing.T) {
+	tests := []struct{ line, want string }{
+		{"PRs should be opened against the `develop` branch.", "develop"},
+		{"Pull requests must be cleanly rebased on top of master without multiple branches.", "master"},
+		{"Run `gh pr create --base origin/main` when you open it.", "main"},
+		{"Use --base upstream/develop.", "develop"},
+		// Not branches (from the PR #2 review):
+		{"Please open your PR against the main repository.", ""},
+		{"Test your change against the dev server first.", ""},
+		{"This was verified against the `next@canary` release.", ""},
+		{"Changes are made against the main `rust-lang/rust` repository.", ""},
+		{"e2e: Runs against `next dev`, `next start`, and deployed to Vercel.", ""},
+	}
+	for _, tt := range tests {
+		if got := branchOf(tt.line); got != tt.want {
+			t.Errorf("branchOf(%q) = %q, want %q", tt.line, got, tt.want)
+		}
+		hasCat := slices.Contains(categories(tt.line), TargetBranch)
+		if hasCat != (tt.want != "") {
+			t.Errorf("%q: target-branch category = %v, want %v", tt.line, hasCat, tt.want != "")
+		}
+	}
+}
+
+func TestBaseFlagNoFalseNote(t *testing.T) {
+	body := "## Pull requests\nOpen it with `gh pr create --base origin/main`.\n"
+	for _, r := range Extract(prose(sources.Contributing, body), Options{DefaultBranch: "main"}) {
+		if r.Note != "" {
+			t.Errorf("unexpected note %q on %q", r.Note, r.Text)
+		}
+	}
+}
+
+func TestTruncateKeepsUTF8(t *testing.T) {
+	line := "You must " + strings.Repeat("a", maxText-10) + "\u00e9 and more text after it"
+	reqs := Extract(prose(sources.Contributing, "## Pull requests\n"+line), Options{})
+	if len(reqs) == 0 {
+		t.Fatal("no requirement extracted")
+	}
+	for _, r := range reqs {
+		if !utf8.ValidString(r.Text) || !utf8.ValidString(r.Evidence[0].Quote) {
+			t.Errorf("invalid UTF-8 after truncation: text %q quote %q", r.Text, r.Evidence[0].Quote)
+		}
+	}
+	if got := truncate("a\u00e9", 2); got != "a" {
+		t.Errorf("truncate split a rune: %q", got)
 	}
 }

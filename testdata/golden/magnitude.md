@@ -1,6 +1,6 @@
 # Contributing rules found in magnitude
 
-15 requirements from 21 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
+15 requirements from 3 files. Default branch: `main`. Each one points at the line it came from; read the line before acting on it.
 
 ## ai-disclosure (auto-checkable)
 

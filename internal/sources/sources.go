@@ -42,6 +42,17 @@ func (k Kind) Prose() bool {
 	return false
 }
 
+// RuleSource reports whether rules are extracted from this kind today.
+// Workflows, the Makefile and the Code of Conduct are collected but not yet
+// turned into rules (workflows are read by the CI step later).
+func (k Kind) RuleSource() bool {
+	switch k {
+	case Workflow, Makefile, CodeOfConduct:
+		return false
+	}
+	return true
+}
+
 // Source is one collected file.
 type Source struct {
 	Path  string // slash-separated, relative to the repo root
@@ -58,7 +69,8 @@ func Collect(root string) ([]Source, error) {
 	var out []Source
 	add := func(rel string, k Kind) error {
 		p := filepath.Join(root, filepath.FromSlash(rel))
-		fi, err := os.Stat(p)
+		// Lstat, not Stat: a symlinked rules file could point outside the repo.
+		fi, err := os.Lstat(p)
 		if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxFileSize {
 			return nil
 		}
@@ -159,7 +171,14 @@ type entry struct {
 }
 
 func listDir(root, rel string) ([]entry, error) {
-	ents, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(rel)))
+	dir := filepath.Join(root, filepath.FromSlash(rel))
+	if rel != "" {
+		// Don't follow a symlinked .github or docs out of the repo.
+		if fi, err := os.Lstat(dir); err != nil || fi.Mode()&fs.ModeSymlink != 0 {
+			return nil, nil
+		}
+	}
+	ents, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
@@ -180,8 +199,15 @@ func listDir(root, rel string) ([]entry, error) {
 // trees keep only docs (and, for hooks, extensionless scripts).
 func addTree(root, rel string, k Kind, add func(string, Kind) error) error {
 	return filepath.WalkDir(filepath.Join(root, filepath.FromSlash(rel)), func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || d.Type()&fs.ModeSymlink != 0 {
-			return err
+		if err != nil {
+			// Skip what we can't read instead of failing the whole run.
+			if d != nil && d.IsDir() && p != filepath.Join(root, filepath.FromSlash(rel)) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() || d.Type()&fs.ModeSymlink != 0 {
+			return nil
 		}
 		r, err := filepath.Rel(root, p)
 		if err != nil {
