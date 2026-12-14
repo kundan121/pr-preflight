@@ -1,0 +1,8 @@
+# False positives in the upstream corpus copies (checked by hand, 2026-12-15):
+# ghostty workflows echo "$APPLE_..." env vars (no literal value); gh-cli has a fake
+# "12345abcdefg" token inside a recorded test log.
+testdata/corpus/ghostty/repo/.github/workflows/release-tag.yml:generic-api-key:279
+testdata/corpus/ghostty/repo/.github/workflows/release-tip.yml:generic-api-key:747
+testdata/corpus/ghostty/repo/.github/workflows/release-tip.yml:generic-api-key:1005
+testdata/corpus/ghostty/repo/.github/workflows/release-tip.yml:generic-api-key:1215
+testdata/corpus/gh-cli/repo/.github/workflows/scripts/spam-detection/eval-prompts.yml:generic-api-key:2210
