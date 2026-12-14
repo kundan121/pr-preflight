@@ -17,6 +17,13 @@ the branch, commits, description, tests, checks, process before opening. It
 counts when the text says must/should/please/required/don't, or describes the
 expected process plainly ("PRs go against `develop`").
 
+AGENTS.md, CLAUDE.md and similar files are read the same way. An instruction
+there counts only if it's about what the PR contains or what has to happen
+before it's opened (e.g. "never commit generated output by hand", "run
+`npm run lint` before pushing"). How an agent should work inside the repo
+(which tool to use for hardware checks, how to pick the cheapest check, keeping
+AGENTS.md itself up to date) doesn't count.
+
 Not rules: general project description, build instructions that aren't asked
 of PR authors, code style details enforced by a formatter (the "run the
 formatter" instruction is the rule, not each style point), issue-reporting

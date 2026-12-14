@@ -204,15 +204,6 @@
       ]
     },
     {
-      "id": "kestra-21",
-      "category": "other",
-      "strength": "should",
-      "text": "When a review comment establishes a new general rule, add it to AGENTS.md in the same PR.",
-      "evidence": [
-        {"file": "AGENTS.md", "line": 537, "quote": "add it in the same PR: one or two lines, with the example next to the rule"}
-      ]
-    },
-    {
       "id": "kestra-22",
       "category": "other",
       "strength": "must",

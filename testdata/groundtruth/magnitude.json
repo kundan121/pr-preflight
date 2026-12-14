@@ -6,7 +6,7 @@
       "id": "magnitude-01",
       "category": "ai-disclosure",
       "strength": "should",
-      "text": "AI-generated content is fine, but every PR must include a human-written description (an AI-written part is optional).",
+      "text": "AI-generated content is fine, but every PR should include a human-written description (an AI-written part is optional).",
       "evidence": [
         {"file": "CONTRIBUTING.md", "line": 5, "quote": "issues and PRs should include human-written descriptions"},
         {"file": "CONTRIBUTING.md", "line": 21, "quote": "A human written description somewhere, AI written portion optional"}
@@ -43,7 +43,7 @@
       "id": "magnitude-05",
       "category": "pr-template",
       "strength": "should",
-      "text": "The PR description must give a clear justification for the change and for the implemented approach.",
+      "text": "The PR description should give a clear justification for the change and for the implemented approach.",
       "evidence": [
         {"file": "CONTRIBUTING.md", "line": 19, "quote": "Clear justification for the change and the implemented approach"}
       ]
@@ -61,7 +61,7 @@
       "id": "magnitude-07",
       "category": "other",
       "strength": "should",
-      "text": "The implementation must follow existing codebase patterns and be high quality.",
+      "text": "The implementation should follow existing codebase patterns and be high quality.",
       "evidence": [
         {"file": "CONTRIBUTING.md", "line": 22, "quote": "Implementation that is aligned with codebase patterns and high quality"}
       ]
@@ -77,8 +77,8 @@
     },
     {
       "id": "magnitude-09",
-      "category": "tests-required",
-      "strength": "must",
+      "category": "other",
+      "strength": "should",
       "text": "Do not include unit tests that do not demonstrate a meaningful property of the system.",
       "evidence": [
         {"file": "CONTRIBUTING.md", "line": 24, "quote": "Do not include unit tests that do not demonstrate a meaningful property of the system"}
@@ -91,27 +91,6 @@
       "text": "Prefer targeted, clearly scoped changes that solve a specific bug; these are the most likely to be accepted.",
       "evidence": [
         {"file": "CONTRIBUTING.md", "line": 26, "quote": "targetted, clearly scoped changes that solve a specific bug are most likely to be accepted"}
-      ]
-    },
-    {
-      "id": "magnitude-11",
-      "category": "test-commands",
-      "strength": "must",
-      "text": "Run hardware checks and measurements only through mrig (uv run --project inference/evaluation mrig ...), in the background with --purpose and --estimate.",
-      "evidence": [
-        {"file": "AGENTS.md", "line": 41, "quote": "Hardware checks and measurements run only through `mrig`"},
-        {"file": "AGENTS.md", "line": 42, "quote": "Run each in the background with `--purpose` and `--estimate`"}
-      ]
-    },
-    {
-      "id": "magnitude-12",
-      "category": "test-commands",
-      "strength": "must",
-      "text": "Use the cheapest check that answers the question, scoped to what changed (one representative case per affected path, model and backend); never run broad suites or sweeps.",
-      "evidence": [
-        {"file": "AGENTS.md", "line": 48, "quote": "**Use the cheapest check that answers the question.**"},
-        {"file": "AGENTS.md", "line": 51, "quote": "Scope to what changed — one representative case per affected path, model, and backend."},
-        {"file": "AGENTS.md", "line": 52, "quote": "broad suites or sweeps."}
       ]
     }
   ]
