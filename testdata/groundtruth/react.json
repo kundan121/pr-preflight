@@ -1,0 +1,125 @@
+{
+  "repo": "react",
+  "commit": "7e9ed6ee3966f569b551853e38b74d0a258ca7b1",
+  "requirements": [
+    {
+      "id": "react-01",
+      "category": "target-branch",
+      "strength": "must",
+      "text": "Create your branch from main and target main; PRs against builds/facebook-* sync branches are closed automatically.",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 7, "quote": "create your branch from `main`."},
+        {"file": ".github/workflows/shared_close_direct_sync_branch_prs.yml", "line": 35, "quote": "Please re-open your PR targeting `main` instead."}
+      ]
+    },
+    {
+      "id": "react-02",
+      "category": "other",
+      "strength": "should",
+      "text": "Fork the repository and work on a branch in your fork.",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 7, "quote": "Fork [the repository](https://github.com/react/react)"}
+      ]
+    },
+    {
+      "id": "react-03",
+      "category": "other",
+      "strength": "should",
+      "text": "Run `yarn` in the repository root before submitting.",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 8, "quote": "Run `yarn` in the repository root."}
+      ]
+    },
+    {
+      "id": "react-04",
+      "category": "tests-required",
+      "strength": "should",
+      "text": "If you fixed a bug or added code that should be tested, add tests.",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 9, "quote": "If you've fixed a bug or added code that should be tested, add tests!"}
+      ]
+    },
+    {
+      "id": "react-05",
+      "category": "test-commands",
+      "strength": "must",
+      "text": "Ensure the test suite passes with `yarn test`.",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 10, "quote": "Ensure the test suite passes (`yarn test`)."}
+      ]
+    },
+    {
+      "id": "react-06",
+      "category": "test-commands",
+      "strength": "should",
+      "text": "Run `yarn test --prod` to test in the production environment.",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 11, "quote": "Run `yarn test --prod` to test in the production environment."}
+      ]
+    },
+    {
+      "id": "react-07",
+      "category": "lint-format",
+      "strength": "must",
+      "text": "Format your code with prettier (`yarn prettier`).",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 13, "quote": "Format your code with [prettier](https://github.com/prettier/prettier) (`yarn prettier`)."}
+      ]
+    },
+    {
+      "id": "react-08",
+      "category": "lint-format",
+      "strength": "must",
+      "text": "Make sure your code lints (`yarn lint`, or `yarn linc` for changed files only).",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 14, "quote": "Make sure your code lints (`yarn lint`)."}
+      ]
+    },
+    {
+      "id": "react-09",
+      "category": "lint-format",
+      "strength": "must",
+      "text": "Run the Flow type checks (`yarn flow`).",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 15, "quote": "Run the [Flow](https://flowtype.org/) type checks (`yarn flow`)."}
+      ]
+    },
+    {
+      "id": "react-10",
+      "category": "cla",
+      "strength": "must",
+      "text": "Complete the CLA before the PR can be accepted.",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 16, "quote": "If you haven't already, complete the CLA."}
+      ]
+    },
+    {
+      "id": "react-11",
+      "category": "pr-template",
+      "strength": "must",
+      "text": "Fill in the PR template fields; they are mandatory and must give reviewers enough information.",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 3, "quote": "The three fields below are mandatory."}
+      ]
+    },
+    {
+      "id": "react-12",
+      "category": "pr-template",
+      "strength": "must",
+      "text": "In the Summary section, explain the motivation for the change and the problem it solves.",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 24, "quote": "Explain the **motivation** for making this change."}
+      ]
+    },
+    {
+      "id": "react-13",
+      "category": "pr-template",
+      "strength": "must",
+      "text": "In 'How did you test this change?', show the exact commands run and their output (screenshots/videos for UI changes); an empty section means the PR will very likely be closed.",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 30, "quote": "Example: The exact commands you ran and their output, screenshots / videos if the pull request changes the user interface."},
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 32, "quote": "If you leave this empty, your PR will very likely be closed."}
+      ]
+    }
+  ]
+}

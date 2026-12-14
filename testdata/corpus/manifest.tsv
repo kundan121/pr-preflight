@@ -1,0 +1,24 @@
+# name	repo	commit	default_branch	license	mode
+# mode=copy:  contributing files are committed under testdata/corpus/<name>/repo/ (permissive licence).
+# mode=fetch: not committed (copyleft or unclear licence); scripts/fetch-corpus.sh fetches them
+#             into testdata/corpus-fetched/<name>/repo/, which is gitignored.
+kestra	kestra-io/kestra	097165b2a8939d9842e2bbfd3ac24a6bb8454e2b	develop	Apache-2.0	copy
+misp	MISP/MISP	d9eb725624ce5e05c256d506f9f26888583ae6ee	3.0	AGPL-3.0	fetch
+codex-lb	Soju06/codex-lb	211bfb790a27f4d600e0e0ae137fe5315ccaa9d0	main	MIT	copy
+magnitude	magnitudedev/magnitude	1d03f4e365d6778beeba8be99eacea9ee42300c3	main	Apache-2.0	copy
+topgrade	topgrade-rs/topgrade	2ef9e08dfcad7d3fcd233581b7c79b3ef01310e3	main	GPL-3.0	fetch
+warewulf	warewulf/warewulf	f6c637aa41931e5f0da107e2ab1d1a1342b7a059	main	NOASSERTION	fetch
+kubernetes	kubernetes/kubernetes	b63bb470f728d1215ebf2aa9c11c91ca3cdcd210	master	Apache-2.0	copy
+rust	rust-lang/rust	995a63205eff9820d50bcdd66137a222c8f67cc2	main	Apache-2.0	copy
+ghostty	ghostty-org/ghostty	c390e717dcda5a6ea85895c5bb3de9b768de85f2	main	MIT	copy
+godot	godotengine/godot	214a60389844d8373da61e65ecbd571c920fd0bb	master	MIT	copy
+react	react/react	7e9ed6ee3966f569b551853e38b74d0a258ca7b1	main	MIT	copy
+tldraw	tldraw/tldraw	4ef85f2787670b6eaaf5e4f94786dac1bac9bd93	main	NOASSERTION	fetch
+angular	angular/angular	bdcd28dfb20e124c369b779f8aab0969b9945bbe	main	MIT	copy
+node	nodejs/node	99971975b35e77f0a1361e848a1cb2b6ac83e975	main	NOASSERTION	fetch
+electron	electron/electron	f23f68dc5bc61ac3755da83e5bf7fe72bae6ab62	main	MIT	copy
+gh-cli	cli/cli	46f1565c7f32772bc99abba1602d2919135b154e	trunk	MIT	copy
+docker-cli	docker/cli	40ad3ddcfbb19d9f539653b014bfc29a0f76f367	master	Apache-2.0	copy
+home-assistant	home-assistant/core	ca7aad08c163a0e968827e37bb8689b3f7ecbdfd	dev	Apache-2.0	copy
+go	golang/go	e2f51fb91713434620ecb94eb11ab0552f3a70f0	master	BSD-3-Clause	copy
+nextjs	vercel/next.js	ee232ec428abf8f49e471b66fa94e2d774d2138e	canary	MIT	copy

@@ -1,0 +1,158 @@
+{
+  "repo": "ghostty",
+  "commit": "c390e717dcda5a6ea85895c5bb3de9b768de85f2",
+  "requirements": [
+    {
+      "id": "ghostty-01",
+      "category": "ai-disclosure",
+      "strength": "must",
+      "text": "You must understand your code and be able to explain your changes without the aid of AI tools; do not submit agent-generated code you don't understand.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 18, "quote": "**The most important rule: you must understand your code.**"},
+        {"file": "CONTRIBUTING.md", "line": 20, "quote": "without the aid of AI tools, do not contribute to this project."},
+        {"file": "CONTRIBUTING.md", "line": 24, "quote": "What's not fine is submitting agent-generated slop without"},
+        {"file": "AI_POLICY.md", "line": 9, "quote": "**The human-in-the-loop must fully understand all code.**"},
+        {"file": "AI_POLICY.md", "line": 11, "quote": "greater system without the aid of AI tools, do not contribute"}
+      ]
+    },
+    {
+      "id": "ghostty-02",
+      "category": "ai-disclosure",
+      "strength": "must",
+      "text": "Read and follow the project's AI Usage Policy (AI_POLICY.md); the project has strict rules for AI usage.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 25, "quote": "Be sure to read the [AI Usage Policy](AI_POLICY.md)."},
+        {"file": "CONTRIBUTING.md", "line": 29, "quote": "The Ghostty project has strict rules for AI usage. Please see"},
+        {"file": "CONTRIBUTING.md", "line": 30, "quote": "the [AI Usage Policy](AI_POLICY.md). **This is very important.**"},
+        {"file": "AI_POLICY.md", "line": 3, "quote": "The Ghostty project has strict rules for AI usage:"}
+      ]
+    },
+    {
+      "id": "ghostty-03",
+      "category": "other",
+      "strength": "must",
+      "text": "Get vouched before opening PRs: first-time contributors (and contributors from before the vouch system) must open a \"Vouch Request\" discussion and be approved with !vouch; PRs from unvouched users are automatically closed.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 37, "quote": "[discussion in the \"Vouch Request\"]"},
+        {"file": "CONTRIBUTING.md", "line": 42, "quote": "5. Once approved, you can submit PRs"},
+        {"file": "CONTRIBUTING.md", "line": 44, "quote": "If you aren't vouched, any pull requests you open will be"},
+        {"file": "CONTRIBUTING.md", "line": 55, "quote": "process as a first-time contributor to be vouched."}
+      ]
+    },
+    {
+      "id": "ghostty-04",
+      "category": "other",
+      "strength": "should",
+      "text": "In the vouch request, describe what you want to change and why, follow the discussion template, and keep it concise.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 38, "quote": "category describing what you want to change and why. Follow the template."},
+        {"file": "CONTRIBUTING.md", "line": 39, "quote": "2. Keep it concise"}
+      ]
+    },
+    {
+      "id": "ghostty-05",
+      "category": "ai-disclosure",
+      "strength": "must",
+      "text": "Write the vouch request in your own voice; don't have an AI write it.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 40, "quote": "3. Write in your own voice, don't have an AI write this"}
+      ]
+    },
+    {
+      "id": "ghostty-06",
+      "category": "issue-first",
+      "strength": "should",
+      "text": "PRs should implement a previously accepted issue; if there is no issue, open a discussion (linking your branch) first. Undiscussed PRs may be closed or left stale.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 135, "quote": "2. If there is no issue, open a discussion and link to your branch."},
+        {"file": "CONTRIBUTING.md", "line": 182, "quote": "Pull requests should be associated with a previously accepted issue."},
+        {"file": "CONTRIBUTING.md", "line": 183, "quote": "**If you open a pull request for something that wasn't previously discussed,**"},
+        {"file": "CONTRIBUTING.md", "line": 184, "quote": "it may be closed or remain stale for an indefinite period of time."}
+      ]
+    },
+    {
+      "id": "ghostty-07",
+      "category": "issue-first",
+      "strength": "must",
+      "text": "Do not open a WIP pull request to discuss feature design; use a discussion and link to your branch instead.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 193, "quote": "**Pull requests are NOT a place to discuss feature design.**"},
+        {"file": "CONTRIBUTING.md", "line": 194, "quote": "not open a WIP pull request to discuss a feature. Instead, use a discussion"}
+      ]
+    },
+    {
+      "id": "ghostty-08",
+      "category": "other",
+      "strength": "should",
+      "text": "Translation PRs may skip issue triage, but must follow the translation Style Guide (po/README_TRANSLATORS.md) before submission.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 84, "quote": "and you can submit pull requests directly, although please make sure that"},
+        {"file": "CONTRIBUTING.md", "line": 85, "quote": "our [Style Guide](po/README_TRANSLATORS.md#style-guide) is followed before"}
+      ]
+    },
+    {
+      "id": "ghostty-09",
+      "category": "ai-disclosure",
+      "strength": "must",
+      "text": "AI coding agents must never create issues or PRs.",
+      "evidence": [
+        {"file": "AGENTS.md", "line": 37, "quote": "- Never create an issue."},
+        {"file": "AGENTS.md", "line": 38, "quote": "- Never create a PR."}
+      ]
+    },
+    {
+      "id": "ghostty-10",
+      "category": "lint-format",
+      "strength": "should",
+      "text": "Format code with the project formatters: `zig fmt .` (Zig), `swiftlint lint --strict --fix` (Swift), `prettier -w .` (other).",
+      "evidence": [
+        {"file": "AGENTS.md", "line": 15, "quote": "- **Formatting (Zig)**: `zig fmt .`"},
+        {"file": "AGENTS.md", "line": 16, "quote": "- **Formatting (Swift)**: `swiftlint lint --strict --fix`"},
+        {"file": "AGENTS.md", "line": 17, "quote": "- **Formatting (other)**: `prettier -w .`"}
+      ]
+    },
+    {
+      "id": "ghostty-11",
+      "category": "test-commands",
+      "strength": "should",
+      "text": "Run tests with `zig build test` (preferably targeted with `-Dtest-filter`); for libghostty-vt changes use `zig build test-lib-vt`.",
+      "evidence": [
+        {"file": "AGENTS.md", "line": 11, "quote": "- **Test (Zig):** `zig build test`"},
+        {"file": "AGENTS.md", "line": 12, "quote": "Prefer to run targeted tests with `-Dtest-filter`"},
+        {"file": "AGENTS.md", "line": 23, "quote": "- Test: `zig build test-lib-vt -Dtest-filter=<filter>`"},
+        {"file": "AGENTS.md", "line": 24, "quote": "Prefer this when the change is in a libghostty-vt file"}
+      ]
+    },
+    {
+      "id": "ghostty-12",
+      "category": "ai-disclosure",
+      "strength": "must",
+      "text": "Disclose all AI usage in any form, stating the tool used (e.g. Claude Code, Cursor, Amp) and the extent to which the work was AI-assisted.",
+      "evidence": [
+        {"file": "AI_POLICY.md", "line": 5, "quote": "**All AI usage in any form must be disclosed.** You must state"},
+        {"file": "AI_POLICY.md", "line": 6, "quote": "the tool you used (e.g. Claude Code, Cursor, Amp) along with"},
+        {"file": "AI_POLICY.md", "line": 7, "quote": "the extent that the work was AI-assisted."}
+      ]
+    },
+    {
+      "id": "ghostty-13",
+      "category": "ai-disclosure",
+      "strength": "must",
+      "text": "No AI-generated media (art, images, videos, audio, etc.); only text and code may be AI-generated.",
+      "evidence": [
+        {"file": "AI_POLICY.md", "line": 21, "quote": "**No AI-generated media is allowed (art, images, videos, audio, etc.).**"},
+        {"file": "AI_POLICY.md", "line": 22, "quote": "Text and code are the only acceptable AI-generated content"}
+      ]
+    },
+    {
+      "id": "ghostty-14",
+      "category": "ai-disclosure",
+      "strength": "must",
+      "text": "AI-assisted issues and discussions (including the discussions required before a PR) must be reviewed and edited by a human before submission.",
+      "evidence": [
+        {"file": "AI_POLICY.md", "line": 14, "quote": "**Issues and discussions can use AI assistance but must have a full"},
+        {"file": "AI_POLICY.md", "line": 16, "quote": "must have been reviewed _and edited_ by a human before submission."}
+      ]
+    }
+  ]
+}

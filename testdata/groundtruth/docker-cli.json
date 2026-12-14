@@ -1,0 +1,196 @@
+{
+  "repo": "docker-cli",
+  "commit": "40ad3ddcfbb19d9f539653b014bfc29a0f76f367",
+  "requirements": [
+    {
+      "id": "docker-cli-01",
+      "category": "dco-signoff",
+      "strength": "must",
+      "text": "Sign off every commit with a Signed-off-by line (git commit -s) using your real, known identity; no anonymous contributions.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 266, "quote": "Then you just add a line to every git commit message:"},
+        {"file": "CONTRIBUTING.md", "line": 270, "quote": "Use a known identity (sorry, no anonymous contributions.)"},
+        {"file": "CONTRIBUTING.md", "line": 273, "quote": "commit automatically with `git commit -s`."},
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 5, "quote": "Make sure commits are signed off (`git commit -s`) with your real name."}
+      ]
+    },
+    {
+      "id": "docker-cli-02",
+      "category": "target-branch",
+      "strength": "must",
+      "text": "PRs go against master and must be cleanly rebased on top of master.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 181, "quote": "Pull requests must be cleanly rebased on top of master without multiple branches"}
+      ]
+    },
+    {
+      "id": "docker-cli-03",
+      "category": "commit-hygiene",
+      "strength": "must",
+      "text": "Keep the PR cleanly rebased on master with no other branches mixed in; update it with rebase, not by merging master.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 181, "quote": "Pull requests must be cleanly rebased on top of master without multiple branches"},
+        {"file": "CONTRIBUTING.md", "line": 185, "quote": "feature branch to update your pull request rather than `merge master`."}
+      ]
+    },
+    {
+      "id": "docker-cli-04",
+      "category": "commit-hygiene",
+      "strength": "should",
+      "text": "Squash commits into logical units of work before opening the PR; most PRs should be a single commit.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 187, "quote": "Before you make a pull request, squash your commits into logical units of work"},
+        {"file": "CONTRIBUTING.md", "line": 193, "quote": "high majority of submissions should have a single commit, so if in doubt: squash"}
+      ]
+    },
+    {
+      "id": "docker-cli-05",
+      "category": "commit-format",
+      "strength": "must",
+      "text": "Commit subject in imperative mood, max 72 characters, optionally followed by an explanatory body separated by an empty line.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 136, "quote": "Commit messages must be written in the imperative mood (max. 72 chars), followed"},
+        {"file": "CONTRIBUTING.md", "line": 138, "quote": "why the work is necessary. The explanatory text should be separated by an"}
+      ]
+    },
+    {
+      "id": "docker-cli-06",
+      "category": "issue-first",
+      "strength": "should",
+      "text": "Document any significant improvement or feature as a GitHub issue before starting work on it.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 62, "quote": "Any significant improvement should be"},
+        {"file": "CONTRIBUTING.md", "line": 115, "quote": "If it's a feature branch, create an enhancement issue to announce"}
+      ]
+    },
+    {
+      "id": "docker-cli-07",
+      "category": "other",
+      "strength": "should",
+      "text": "Work on a fork in a feature branch named XXXX-something, where XXXX is the issue number.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 111, "quote": "Fork the repository and make changes on your fork in a feature branch:"},
+        {"file": "CONTRIBUTING.md", "line": 113, "quote": "If it's a bug fix branch, name it XXXX-something where XXXX is the number of"},
+        {"file": "CONTRIBUTING.md", "line": 116, "quote": "your intentions, and name it XXXX-something where XXXX is the number of the"}
+      ]
+    },
+    {
+      "id": "docker-cli-08",
+      "category": "tests-required",
+      "strength": "should",
+      "text": "Submit unit tests for your changes.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 119, "quote": "Submit unit tests for your changes."}
+      ]
+    },
+    {
+      "id": "docker-cli-09",
+      "category": "test-commands",
+      "strength": "should",
+      "text": "Run the full test suite on your branch before submitting, and make sure it passes after every commit.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 120, "quote": "Run the full test"},
+        {"file": "CONTRIBUTING.md", "line": 196, "quote": "After every commit, make sure the test suite passes."}
+      ]
+    },
+    {
+      "id": "docker-cli-10",
+      "category": "docs-required",
+      "strength": "should",
+      "text": "Update the documentation when creating or modifying features, in the same PR as the change.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 124, "quote": "Update the documentation when creating or modifying features."},
+        {"file": "CONTRIBUTING.md", "line": 196, "quote": "Include documentation"}
+      ]
+    },
+    {
+      "id": "docker-cli-11",
+      "category": "lint-format",
+      "strength": "should",
+      "text": "Format each changed Go file with gofumpt (preferred) or gofmt -s (gofmt -s -w file.go) before committing.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 130, "quote": "Always run `gofmt -s -w file.go` on each changed file before"},
+        {"file": "CONTRIBUTING.md", "line": 367, "quote": "All code should be formatted with `gofumpt` (preferred) or `gofmt -s`."}
+      ]
+    },
+    {
+      "id": "docker-cli-12",
+      "category": "lint-format",
+      "strength": "should",
+      "text": "All code should pass the default levels of golint.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 368, "quote": "All code should pass the default levels of"}
+      ]
+    },
+    {
+      "id": "docker-cli-13",
+      "category": "linked-issue",
+      "strength": "should",
+      "text": "Reference all issues the PR addresses in the description (e.g. Closes #XXXX / Fixes #XXXX), at the top of the description.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 133, "quote": "Pull request descriptions should be as clear as possible and include a reference"},
+        {"file": "CONTRIBUTING.md", "line": 200, "quote": "Include an issue reference like `Closes #XXXX` or `Fixes #XXXX` in the pull request"},
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 7, "quote": "If the PR relates to an existing issue or PR, mention it at the top:"}
+      ]
+    },
+    {
+      "id": "docker-cli-14",
+      "category": "pr-template",
+      "strength": "should",
+      "text": "Write a clear PR description in the template's Summary section.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 133, "quote": "Pull request descriptions should be as clear as possible"},
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 15, "quote": "## Summary"}
+      ]
+    },
+    {
+      "id": "docker-cli-15",
+      "category": "pr-template",
+      "strength": "should",
+      "text": "In the template's markdown changelog block, give a one-sentence user-facing release note in present tense, imperative tone; leave it empty if the change is not changelog-worthy.",
+      "evidence": [
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 20, "quote": "One-sentence user-facing release note."},
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 21, "quote": "Leave empty if the change is not changelog-worthy."},
+        {"file": ".github/PULL_REQUEST_TEMPLATE.md", "line": 22, "quote": "Use present tense and imperative tone."}
+      ]
+    },
+    {
+      "id": "docker-cli-16",
+      "category": "other",
+      "strength": "should",
+      "text": "Address review comments by pushing additional commits to the feature branch, then post a comment so reviewers are notified.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 177, "quote": "suggested modifications and push additional commits to your feature branch. Post"},
+        {"file": "CONTRIBUTING.md", "line": 178, "quote": "a comment after pushing."}
+      ]
+    },
+    {
+      "id": "docker-cli-17",
+      "category": "other",
+      "strength": "must",
+      "text": "Do not add yourself to the AUTHORS file; it is regenerated from Git history.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 204, "quote": "Do not add yourself to the `AUTHORS` file, as it is regenerated regularly"}
+      ]
+    },
+    {
+      "id": "docker-cli-18",
+      "category": "pr-scope",
+      "strength": "should",
+      "text": "Don't send massive PRs that only fix code-style compliance across the codebase.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 358, "quote": "guidelines. We are not looking for a massive PR that fixes this, since that"}
+      ]
+    },
+    {
+      "id": "docker-cli-19",
+      "category": "other",
+      "strength": "should",
+      "text": "Don't email maintainers to ask for a PR review; ping them with GitHub mentions instead.",
+      "evidence": [
+        {"file": "CONTRIBUTING.md", "line": 310, "quote": "Don't send email to the maintainers: There's no need to send email to the"},
+        {"file": "CONTRIBUTING.md", "line": 313, "quote": "used to ping maintainers to review a pull request, a proposal or an"}
+      ]
+    }
+  ]
+}
