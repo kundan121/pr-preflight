@@ -12,8 +12,8 @@ branch against the ones it can check automatically.
 It doesn't decide whether your PR is any good. It only checks the rules the
 maintainers wrote down.
 
-**Status:** early work in progress. `rules` and `check` work; running the
-repo's CI commands in Docker (`check --run`) is next.
+**Status:** early work in progress. `rules`, `check` and `check --run` work;
+packaging and the agent skill are next.
 
 ## Usage
 
@@ -51,7 +51,68 @@ target, or `--base`, or the default branch. Then it reports:
   squash rules, commands to run...), with the lines to read.
 
 `--online` looks up the issue's assignee on GitHub (a read-only API call,
-using `GITHUB_TOKEN` if it's set). Nothing else touches the network.
+using `GITHUB_TOKEN` if it's set). Apart from that and `--run`, nothing
+touches the network.
+
+### Running the CI checks locally
+
+```sh
+pr-preflight ci path/to/clone              # what CI runs on PRs, and what can run locally
+pr-preflight check --run path/to/clone     # run it in Docker and write a Testing draft
+```
+
+`ci` reads `.github/workflows/`, keeps the jobs that run on `pull_request`
+and have a lint or test step, and lists their `run:` steps up to the last
+lint/test one. The image comes from the job's `container:`, or from its setup
+action (`setup-go`, `setup-node`, `setup-python`, `setup-java`, `setup-bun`,
+Rust, Ruby, .NET) and the version it asks for, including `go.mod`, `.nvmrc`
+and similar version files. With no setup action it falls back to
+`buildpack-deps:bookworm`.
+
+`check --run` runs those steps, one fresh container per job:
+
+- The container gets a **copy of your last commit**: pr-preflight makes a
+  local clone of `HEAD` in a temp directory and `docker cp`s that. Uncommitted
+  edits, untracked files and your local `node_modules`/build output are left
+  out, and it warns you if the tree is dirty. Nothing is mounted, so the
+  commands can't change your checkout. It is started with
+  `--rm` and `no-new-privileges`, and stopped when the job ends.
+- The network is on, because most test suites download dependencies. Use
+  `--offline` to run with `--network none`.
+- Each step has a timeout: the workflow's `timeout-minutes` if it sets one,
+  else `--timeout` (default 10m). A job stops at its first failing step, like
+  on GitHub, except for `continue-on-error` steps. Use `--job` to run only some
+  jobs.
+- Logs go to `.git/pr-preflight/logs/`. The Testing draft goes to
+  `.git/pr-preflight/testing.md` (or `--testing FILE`).
+
+**These are commands from the repo you cloned, and they run with network
+access.** Docker keeps them off your files, but only run `--run` on repos you
+would build anyway.
+
+The Testing draft only lists commands that actually ran, with their real exit
+codes. Everything else goes under "Not run" with the reason: an action that only
+runs on GitHub (`golangci-lint-action`, `bake-action`...), a step that needs
+Docker or the GitHub API, an expression like `${{ secrets.X }}`, a job that runs
+on macOS or Windows, or a step that started but hit a command missing from the
+image. A command missing from the image isn't counted as a failure, and the
+job carries on with its next step (noted in the draft). Only bare command
+names count as missing: a missing `./scripts/x.sh` is a file in the repo, so
+that's a real failure.
+
+Failures are ❌ only when they point at the change. These are ⚠️ instead, with
+the reason: a failure later in a job where a command was missing from the
+image, a failure in a job that uses `services:` (they aren't started), a
+`continue-on-error` step, a timeout, and `docker exec` errors (exit 125, or 137
+when the process is killed).
+
+Known gaps: steps run as root in the container, while GitHub runs them as a
+non-root user, so tests that expect a permission error can fail locally (three
+`cli/cli` config tests do). Only the first matrix combination runs. Composite and reusable
+workflows aren't followed. Conditions that depend on other jobs (`needs.*`)
+are assumed true and noted. A job that sets up two toolchains gets only the
+first in its image. `$GITHUB_ENV` and `$GITHUB_PATH` are writable but not
+read back.
 
 Exit codes: 0 if nothing failed (warnings don't count), 1 if a check failed,
 2 for a usage error (bad flag, not a git repo, base branch not found), 3 if
@@ -67,6 +128,15 @@ docker run --rm -v "$PWD":/src -w /src pr-preflight-dev go test -race ./...
 docker run --rm -v "$PWD":/src -w /src pr-preflight-dev golangci-lint run
 ```
 
+The `check --run` test against a real Docker daemon is skipped unless
+`PRP_DOCKER_TEST=1` is set. CI sets it. Locally, mount the Docker socket:
+
+```sh
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -e PRP_DOCKER_TEST=1 \
+  -v "$PWD":/src -w /src pr-preflight-dev go test ./internal/ci/
+```
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Uses [go.yaml.in/yaml/v3](https://github.com/yaml/go-yaml)
+(MIT and Apache-2.0) to read workflow files.

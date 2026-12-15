@@ -22,6 +22,7 @@ const usage = `pr-preflight: check a contribution against a repo's written rules
 Usage:
   pr-preflight rules [flags] [path]   list the rules the repo wrote down, with file:line
   pr-preflight check [flags] [path]   check the current branch against those rules
+  pr-preflight ci [flags] [path]      show the lint/test commands CI runs on PRs, as check --run would run them
   pr-preflight version
 
 Flags for rules:
@@ -35,6 +36,13 @@ Flags for check (plus --json and --default-branch):
   --ai-used                 you used AI tools for this change (checks the disclosure rule, if any)
   --online                  look up --issue on GitHub (read-only; uses GITHUB_TOKEN if set)
   --user <login>            your GitHub login, to check you are the assignee
+  --run                     run the CI lint/test commands in Docker (one throwaway container per job)
+  --job <text>              with --run, only jobs whose name contains <text>
+  --timeout <duration>      with --run, limit per command (default 10m)
+  --offline                 with --run, give containers no network
+  --testing <file>          with --run, where to write the Testing draft (default: .git/pr-preflight/testing.md)
+
+Flags for ci: --json, --job <text>
 
 check exits 0 if nothing failed, 1 if a check failed, 2 on usage errors and
 3 if pr-preflight itself hit an error.
@@ -60,6 +68,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runRules(args[1:], stdout, stderr)
 	case "check":
 		return runCheck(args[1:], stdout, stderr)
+	case "ci":
+		return runCI(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "pr-preflight: unknown command %q\n\n%s", args[0], usage)
 		return 2

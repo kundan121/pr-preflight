@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"time"
 
 	"github.com/kundan121/pr-preflight/internal/checks"
+	"github.com/kundan121/pr-preflight/internal/ci"
 	"github.com/kundan121/pr-preflight/internal/github"
 	"github.com/kundan121/pr-preflight/internal/gitrepo"
 	"github.com/kundan121/pr-preflight/internal/report"
@@ -35,6 +38,11 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	aiUsed := fs.Bool("ai-used", false, "AI tools were used")
 	online := fs.Bool("online", false, "look up --issue on GitHub")
 	user := fs.String("user", "", "your GitHub login")
+	doRun := fs.Bool("run", false, "run CI commands in Docker")
+	jobFilter := fs.String("job", "", "only jobs containing this text")
+	timeout := fs.Duration("timeout", 10*time.Minute, "limit per command")
+	offline := fs.Bool("offline", false, "no network in containers")
+	testingFile := fs.String("testing", "", "where to write the Testing draft")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -111,6 +119,17 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		in.IssueInfo, in.IssueErr = c.Issue(context.Background(), in.Slug, *issue)
 	}
 
+	if in.CI, err = ci.Load(path, ci.Options{Base: in.Base}); err != nil {
+		fmt.Fprintf(stderr, "pr-preflight check: %v\n", err)
+		return exitError
+	}
+	in.CI.Filter(*jobFilter)
+	if *doRun {
+		if code := runCIJobs(&in, repo, *timeout, *offline, *testingFile, stderr); code != 0 {
+			return code
+		}
+	}
+
 	rs := checks.Run(in)
 	meta := report.CheckMeta{Path: path, Branch: repo.CurrentBranch(), Base: in.Base, BaseRef: baseRef,
 		BaseOrigin: in.BaseOrigin, Commits: len(in.Commits), Changed: len(in.Changed)}
@@ -125,6 +144,112 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	}
 	if checks.HasFailure(rs) {
 		return exitFail
+	}
+	return 0
+}
+
+// newDocker is the Docker backend; tests replace it with a fake.
+var newDocker = func(offline bool) dockerRunner { return ci.CLI{Offline: offline} }
+
+type dockerRunner interface {
+	ci.Docker
+	Available(ctx context.Context) error
+}
+
+// runCIJobs runs the planned CI commands and writes the Testing draft. It
+// returns a non-zero exit code only when it couldn't run at all.
+func runCIJobs(in *checks.Input, repo gitrepo.Repo, timeout time.Duration, offline bool, testingFile string, stderr io.Writer) int {
+	d := newDocker(offline)
+	ctx := context.Background()
+	if len(in.CI.Jobs) > 0 {
+		if err := d.Available(ctx); err != nil {
+			fmt.Fprintf(stderr, "pr-preflight check: --run needs Docker: %v\n", err)
+			return exitError
+		}
+	}
+	outDir := filepath.Join(os.TempDir(), "pr-preflight")
+	if gd, err := repo.GitDir(); err == nil {
+		outDir = filepath.Join(gd, "pr-preflight")
+	}
+	// Run on a clean clone of HEAD, not the working tree: local edits,
+	// untracked files and host build output (node_modules built for another
+	// OS) would make the Testing draft describe something other than the PR.
+	tmp, err := os.MkdirTemp("", "pr-preflight-")
+	if err != nil {
+		fmt.Fprintf(stderr, "pr-preflight check: %v\n", err)
+		return exitError
+	}
+	defer os.RemoveAll(tmp)
+	snap := filepath.Join(tmp, "repo")
+	sha, err := repo.Snapshot(snap)
+	if err != nil {
+		fmt.Fprintf(stderr, "pr-preflight check: --run needs a commit to run on: %v\n", err)
+		return exitError
+	}
+	in.CICommit, in.CIDirty = sha[:12], repo.Dirty()
+	if in.CIDirty {
+		fmt.Fprintf(stderr, "pr-preflight: the working tree has uncommitted changes; running on commit %s without them\n", in.CICommit)
+	}
+	in.CIRan = true
+	in.CIResults = ci.Run(ctx, d, in.CI, ci.RunOptions{
+		RepoDir: snap, LogDir: filepath.Join(outDir, "logs"), Timeout: timeout, Progress: stderr,
+	})
+	if testingFile == "" {
+		testingFile = filepath.Join(outDir, "testing.md")
+	}
+	if err := os.MkdirAll(filepath.Dir(testingFile), 0o755); err != nil {
+		fmt.Fprintf(stderr, "pr-preflight check: %v\n", err)
+		return exitError
+	}
+	f, err := os.Create(testingFile)
+	if err != nil {
+		fmt.Fprintf(stderr, "pr-preflight check: %v\n", err)
+		return exitError
+	}
+	defer f.Close()
+	if err := report.TestingMarkdown(f, report.TestingMeta{Version: version, Commit: in.CICommit, Dirty: in.CIDirty}, in.CIResults, in.CI.Skipped); err != nil {
+		fmt.Fprintf(stderr, "pr-preflight check: %v\n", err)
+		return exitError
+	}
+	in.TestingFile = testingFile
+	return 0
+}
+
+func runCI(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("ci", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	asJSON := fs.Bool("json", false, "print JSON")
+	jobFilter := fs.String("job", "", "only jobs containing this text")
+	base := fs.String("base", "", "target branch, for github.base_ref")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 1 {
+		fmt.Fprintln(stderr, "pr-preflight ci: give at most one path")
+		return 2
+	}
+	path := "."
+	if fs.NArg() == 1 {
+		path = fs.Arg(0)
+	}
+	if fi, err := os.Stat(path); err != nil || !fi.IsDir() {
+		fmt.Fprintf(stderr, "pr-preflight ci: %s is not a directory\n", path)
+		return 2
+	}
+	p, err := ci.Load(path, ci.Options{Base: *base})
+	if err != nil {
+		fmt.Fprintf(stderr, "pr-preflight ci: %v\n", err)
+		return exitError
+	}
+	p.Filter(*jobFilter)
+	if *asJSON {
+		err = report.PlanJSON(stdout, p)
+	} else {
+		err = report.PlanMarkdown(stdout, path, p)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "pr-preflight ci: %v\n", err)
+		return exitError
 	}
 	return 0
 }
