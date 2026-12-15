@@ -383,7 +383,7 @@ func prTemplate(in Input, reqs []rules.Requirement) Result {
 		got[normTitle(s.title)] = meaningful(s.body)
 	}
 	var missing, empty, boxes, optional []string
-	checked := 0
+	checked, optionalFilled := 0, 0
 	for i, w := range want {
 		wantBody := meaningful(w.body)
 		if wantBody == "" && i+1 < len(want) && want[i+1].level > w.level {
@@ -394,9 +394,13 @@ func prTemplate(in Input, reqs []rules.Requirement) Result {
 		loc := fmt.Sprintf("%q (%s:%d)", w.title, tmpl.Path, w.line)
 		body, ok := got[normTitle(w.title)]
 		// An optional section may be deleted or left empty; never a failure,
-		// and not counted as a required section.
-		if (optionalTitleRe.MatchString(w.title) || optionalBodyRe.MatchString(w.body)) && (!ok || body == "" || body == wantBody) {
-			optional = append(optional, loc)
+		// and never counted as a required section, filled in or not.
+		if optionalTitleRe.MatchString(w.title) || optionalBodyRe.MatchString(w.body) {
+			if !ok || body == "" || body == wantBody {
+				optional = append(optional, loc)
+			} else {
+				optionalFilled++
+			}
 			continue
 		}
 		checked++
@@ -434,13 +438,25 @@ func prTemplate(in Input, reqs []rules.Requirement) Result {
 			Summary: fmt.Sprintf("%d of %s missing or empty", len(missing)+len(empty), requiredSections(checked)),
 			Details: details, Evidence: ev}
 	case len(boxes) > 0:
+		what := "are untouched checklists"
+		if len(boxes) == 1 {
+			what = "is an untouched checklist"
+		}
 		return Result{Check: name, Status: Manual,
-			Summary: fmt.Sprintf("%d of %s are untouched checklists; tick what applies", len(boxes), requiredSections(checked)),
+			Summary: fmt.Sprintf("%d of %s %s; tick what applies", len(boxes), requiredSections(checked), what),
 			Details: details, Evidence: ev}
 	}
-	summary := "all " + requiredSections(checked) + " are filled in"
-	if checked == 1 {
+	var summary string
+	switch checked {
+	case 0:
+		summary = "no required template sections"
+	case 1:
 		summary = "the 1 required template section is filled in"
+	default:
+		summary = "all " + requiredSections(checked) + " are filled in"
+	}
+	if optionalFilled > 0 {
+		summary += fmt.Sprintf("; %d optional filled in", optionalFilled)
 	}
 	if len(optional) > 0 {
 		summary += fmt.Sprintf("; %d optional left out", len(optional))

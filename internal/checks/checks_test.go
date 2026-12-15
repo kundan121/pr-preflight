@@ -144,7 +144,12 @@ func TestPRTemplateOptionalSections(t *testing.T) {
 	}{
 		{"kestra sections deleted", kestra, "### Description\nAdds retries.\n", Pass, "the 1 required template section is filled in; 2 optional left out"},
 		{"kestra frontend empty", kestra, "### Description\nAdds retries.\n\n### Frontend Checklist\n\n### Backend Checklist\n- [x] Tests pass\n", Pass, `"Frontend Checklist"`},
+		// Filled-in optional sections are never counted as required.
+		{"kestra frontend empty summary", kestra, "### Description\nAdds retries.\n\n### Frontend Checklist\n\n### Backend Checklist\n- [x] Tests pass\n", Pass, "the 1 required template section is filled in; 1 optional filled in; 1 optional left out"},
+		{"kestra all filled", kestra, "### Description\nAdds retries.\n\n### Frontend Checklist\n- [x] Type checking passes\n\n### Backend Checklist\n- [x] Tests pass\n", Pass, "the 1 required template section is filled in; 2 optional filled in"},
 		{"kestra description empty", kestra, "### Description\n<!-- What does this PR change? -->\n", Fail, "1 of 1 required template section missing"},
+		{"kestra description empty, backend ticked", kestra, "### Description\n<!-- What does this PR change? -->\n\n### Backend Checklist\n- [x] Tests pass\n", Fail, "1 of 1 required template section missing"},
+		{"all sections optional", "## Screenshots (optional)\n\n## Notes (optional)\n", "Small fix.\n", Pass, "no required template sections; 2 optional left out"},
 		{"home-assistant breaking change removed", ha, "## Proposed change\nFixes the sensor.\n", Pass, `"Breaking change"`},
 		{"docker release notes removed", docker, "## Description\nFixes the flag.\n", Pass, `"Release notes (optional)"`},
 		// "if applicable" in the body is about items inside a required section.
@@ -179,10 +184,16 @@ func TestPRTemplateCheckboxOnly(t *testing.T) {
 	tmpl := "## Summary\n\n## Checklist\n- [ ] docs updated\n- [ ] changelog entry\n"
 	body := "## Summary\nFixed it\n## Checklist\n- [ ] docs updated\n- [ ] changelog entry\n"
 	r := prTemplate(tmplInput(tmpl, body), nil)
-	expect(t, r, Manual, "1 of 2 required template sections are untouched checklists")
+	expect(t, r, Manual, "1 of 2 required template sections is an untouched checklist")
 	if !strings.Contains(strings.Join(r.Details, "\n"), "2 checklist boxes are still unticked") {
 		t.Errorf("unticked count missing: %v", r.Details)
 	}
+}
+
+func TestPRTemplateOneCheckbox(t *testing.T) {
+	tmpl := "## Checklist\n- [ ] docs updated\n"
+	r := prTemplate(tmplInput(tmpl, tmpl), nil)
+	expect(t, r, Manual, "1 of 1 required template section is an untouched checklist; tick what applies")
 }
 
 func TestTestsTouched(t *testing.T) {
