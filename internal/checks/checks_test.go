@@ -114,11 +114,11 @@ func TestPRTemplate(t *testing.T) {
 	expect(t, prTemplate(Input{Sources: src}, nil), Manual, "pass --body")
 
 	good := "## Summary\nAdds X because Y.\n\n## Testing\nRan `make test`.\n\n- [x] tests pass\n"
-	expect(t, prTemplate(Input{Sources: src, Body: good, HasBody: true}, nil), Pass, "all 2 template sections")
+	expect(t, prTemplate(Input{Sources: src, Body: good, HasBody: true}, nil), Pass, "all 2 required template sections are filled in")
 
 	unchanged := "## Summary\n<!-- what and why -->\n\n## Testing\nDescribe how you tested.\n\n- [ ] tests pass\n"
 	r := prTemplate(Input{Sources: src, Body: unchanged, HasBody: true}, nil)
-	expect(t, r, Fail, "2 of 2 template sections")
+	expect(t, r, Fail, "2 of 2 required template sections")
 	if !strings.Contains(strings.Join(r.Details, "\n"), "1 checklist boxes are still unticked") {
 		t.Errorf("unticked boxes not reported: %v", r.Details)
 	}
@@ -135,16 +135,26 @@ func TestPRTemplateOptionalSections(t *testing.T) {
 		"### Backend Checklist\n<!-- If this PR does not include any backend changes, delete this entire section. -->\n- [ ] Tests pass\n"
 	ha := "## Proposed change\n<!-- Describe the change -->\n\n## Breaking change\n<!-- Remove this section if this PR is NOT a breaking change. -->\n"
 	docker := "**- What I did**\n\n## Description\n<!-- describe -->\n\n## Release notes (optional)\n<!-- one line -->\n"
+	k8s := "#### What type of PR is this?\n<!-- Add one of the following kinds:\n/kind bug\n/kind feature\n\nOptionally add one or more of the following kinds if applicable:\n/kind flake\n-->\n\n#### What this PR does / why we need it:\n"
+	haInfo := "## Proposed change\n<!-- Describe the change -->\n\n## Additional information\n<!-- Details are important, and help maintainers processing your PR. Please be sure to fill out additional details, if applicable. -->\n- This PR fixes or closes issue: fixes #\n"
 	for _, tc := range []struct {
 		name, tmpl, body string
 		status           Status
 		want             string
 	}{
-		{"kestra sections deleted", kestra, "### Description\nAdds retries.\n", Pass, "optional section left out"},
+		{"kestra sections deleted", kestra, "### Description\nAdds retries.\n", Pass, "the 1 required template section is filled in; 2 optional left out"},
 		{"kestra frontend empty", kestra, "### Description\nAdds retries.\n\n### Frontend Checklist\n\n### Backend Checklist\n- [x] Tests pass\n", Pass, `"Frontend Checklist"`},
-		{"kestra description empty", kestra, "### Description\n<!-- What does this PR change? -->\n", Fail, "1 of 3 template sections"},
+		// Filled-in optional sections are never counted as required.
+		{"kestra frontend empty summary", kestra, "### Description\nAdds retries.\n\n### Frontend Checklist\n\n### Backend Checklist\n- [x] Tests pass\n", Pass, "the 1 required template section is filled in; 1 optional filled in; 1 optional left out"},
+		{"kestra all filled", kestra, "### Description\nAdds retries.\n\n### Frontend Checklist\n- [x] Type checking passes\n\n### Backend Checklist\n- [x] Tests pass\n", Pass, "the 1 required template section is filled in; 2 optional filled in"},
+		{"kestra description empty", kestra, "### Description\n<!-- What does this PR change? -->\n", Fail, "1 of 1 required template section missing"},
+		{"kestra description empty, backend ticked", kestra, "### Description\n<!-- What does this PR change? -->\n\n### Backend Checklist\n- [x] Tests pass\n", Fail, "1 of 1 required template section missing"},
+		{"all sections optional", "## Screenshots (optional)\n\n## Notes (optional)\n", "Small fix.\n", Pass, "no required template sections; 2 optional left out"},
 		{"home-assistant breaking change removed", ha, "## Proposed change\nFixes the sensor.\n", Pass, `"Breaking change"`},
 		{"docker release notes removed", docker, "## Description\nFixes the flag.\n", Pass, `"Release notes (optional)"`},
+		// "if applicable" in the body is about items inside a required section.
+		{"kubernetes kind removed", k8s, "#### What this PR does / why we need it:\nFixes the flake.\n", Fail, `missing section "What type of PR is this?"`},
+		{"home-assistant additional information removed", haInfo, "## Proposed change\nFixes the sensor.\n", Fail, `missing section "Additional information"`},
 	} {
 		r := prTemplate(tmplInput(tc.tmpl, tc.body), nil)
 		if r.Status != tc.status || !strings.Contains(r.Summary+"\n"+strings.Join(r.Details, "\n"), tc.want) {
@@ -161,23 +171,29 @@ func tmplInput(tmpl, body string) Input {
 func TestPRTemplateParentHeading(t *testing.T) {
 	tmpl := "## Summary\n\n## Checklist\n### Tests\nDescribe tests\n"
 	body := "## Summary\nFixed it\n## Checklist\n### Tests\nAdded unit test\n"
-	expect(t, prTemplate(tmplInput(tmpl, body), nil), Pass, "all 2 template sections")
+	expect(t, prTemplate(tmplInput(tmpl, body), nil), Pass, "all 2 required template sections are filled in")
 }
 
 func TestPRTemplateFencedHash(t *testing.T) {
 	tmpl := "## Summary\n\n## How to test\n```sh\n# run the suite\nmake test\n```\n"
 	body := "## Summary\nFixed it\n## How to test\nRan make test.\n```sh\n# not a heading either\n```\n"
-	expect(t, prTemplate(tmplInput(tmpl, body), nil), Pass, "all 2 template sections")
+	expect(t, prTemplate(tmplInput(tmpl, body), nil), Pass, "all 2 required template sections are filled in")
 }
 
 func TestPRTemplateCheckboxOnly(t *testing.T) {
 	tmpl := "## Summary\n\n## Checklist\n- [ ] docs updated\n- [ ] changelog entry\n"
 	body := "## Summary\nFixed it\n## Checklist\n- [ ] docs updated\n- [ ] changelog entry\n"
 	r := prTemplate(tmplInput(tmpl, body), nil)
-	expect(t, r, Manual, "1 of 2 template checklists are untouched")
+	expect(t, r, Manual, "1 of 2 required template sections is an untouched checklist")
 	if !strings.Contains(strings.Join(r.Details, "\n"), "2 checklist boxes are still unticked") {
 		t.Errorf("unticked count missing: %v", r.Details)
 	}
+}
+
+func TestPRTemplateOneCheckbox(t *testing.T) {
+	tmpl := "## Checklist\n- [ ] docs updated\n"
+	r := prTemplate(tmplInput(tmpl, tmpl), nil)
+	expect(t, r, Manual, "1 of 1 required template section is an untouched checklist; tick what applies")
 }
 
 func TestTestsTouched(t *testing.T) {

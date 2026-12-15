@@ -85,7 +85,7 @@ func TestCheckBadBranch(t *testing.T) {
 		"❌ dco-signoff: 1 of 1 commits have no Signed-off-by line",
 		"❌ commit-format: 1 commit doesn't follow conventional-commit format",
 		"❌ changeset: the repo uses changesets",
-		"❌ pr-template: 2 of 2 template sections missing or empty",
+		"❌ pr-template: 2 of 2 required template sections missing or empty",
 		"⚠️ tests-touched: 1 source files changed but no test files",
 	} {
 		if !strings.Contains(out, want) {
