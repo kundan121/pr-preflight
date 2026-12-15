@@ -1,0 +1,36 @@
+# Release binaries. Run from a v* tag by .github/workflows/release.yml.
+# Check locally (in Docker): goreleaser check && goreleaser build --snapshot --clean
+version: 2
+
+project_name: pr-preflight
+
+builds:
+  - main: ./cmd/pr-preflight
+    binary: pr-preflight
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+
+release:
+  # Pre-release tags like v0.1.0-rc1 are marked as pre-releases.
+  prerelease: auto
