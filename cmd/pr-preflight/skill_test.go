@@ -1,6 +1,7 @@
-// Package skill holds the agent skill (SKILL.md). The test keeps it in step
-// with the CLI: every flag and subcommand it tells an agent to use must exist.
-package skill
+// The skill (skill/SKILL.md) is kept in step with the CLI: every flag and
+// subcommand it tells an agent to use must exist. This test lives here, not in
+// skill/, so that installing the skill copies only SKILL.md.
+package main
 
 import (
 	"os"
@@ -19,7 +20,7 @@ func read(t *testing.T, path string) string {
 }
 
 func TestFrontmatter(t *testing.T) {
-	s := read(t, "SKILL.md")
+	s := read(t, "../../skill/SKILL.md")
 	if !strings.HasPrefix(s, "---\n") {
 		t.Fatal("SKILL.md must start with YAML frontmatter")
 	}
@@ -45,8 +46,8 @@ func TestFrontmatter(t *testing.T) {
 }
 
 func TestMatchesCLI(t *testing.T) {
-	s := read(t, "SKILL.md")
-	usage := read(t, "../cmd/pr-preflight/main.go")
+	s := read(t, "../../skill/SKILL.md")
+	usage := read(t, "main.go")
 	for _, f := range regexp.MustCompile(`--[a-z][a-z-]+`).FindAllString(s, -1) {
 		if f == "--amend" || f == "--signoff" { // git flags, in the sign-off rule
 			continue
