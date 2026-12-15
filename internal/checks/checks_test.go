@@ -119,7 +119,7 @@ func TestPRTemplate(t *testing.T) {
 	unchanged := "## Summary\n<!-- what and why -->\n\n## Testing\nDescribe how you tested.\n\n- [ ] tests pass\n"
 	r := prTemplate(Input{Sources: src, Body: unchanged, HasBody: true}, nil)
 	expect(t, r, Fail, "2 of 2 required template sections")
-	if !strings.Contains(strings.Join(r.Details, "\n"), "1 checklist boxes are still unticked") {
+	if !strings.Contains(strings.Join(r.Details, "\n"), "1 checklist box is still unticked.") {
 		t.Errorf("unticked boxes not reported: %v", r.Details)
 	}
 	expect(t, prTemplate(Input{Sources: src, Body: "## summary:\nok\n", HasBody: true}, nil), Fail, "1 of 2")

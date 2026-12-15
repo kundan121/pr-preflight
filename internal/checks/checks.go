@@ -418,7 +418,11 @@ func prTemplate(in Input, reqs []rules.Requirement) Result {
 		}
 	}
 	if n := len(uncheckedRe.FindAllString(htmlCommentRe.ReplaceAllString(in.Body, ""), -1)); n > 0 {
-		details = append(details, fmt.Sprintf("%d checklist boxes are still unticked.", n))
+		boxWord := "checklist boxes are"
+		if n == 1 {
+			boxWord = "checklist box is"
+		}
+		details = append(details, fmt.Sprintf("%d %s still unticked.", n, boxWord))
 	}
 	for _, m := range missing {
 		details = append(details, "missing section "+m)
