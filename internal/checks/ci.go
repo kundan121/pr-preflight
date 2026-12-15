@@ -78,16 +78,16 @@ func ciCommands(in Input) Result {
 	case len(failed) > 0:
 		details := append(append(failed, shaky...), "The commands ran as root in the container; on GitHub they run as a non-root user. A test that expects a permission error can fail here only.")
 		return Result{Check: name, Status: Fail,
-			Summary: fmt.Sprintf("%d of %d CI commands failed in Docker", len(failed), ran),
+			Summary: fmt.Sprintf("%d of %s failed in Docker", len(failed), plural(ran, "CI command")),
 			Details: append(details, d...)}
 	case len(shaky) > 0:
 		return Result{Check: name, Status: Manual,
-			Summary: fmt.Sprintf("%d of %d CI commands failed in Docker, in ways that may not be your change (environment, or allowed to fail); check them", len(shaky), ran),
+			Summary: fmt.Sprintf("%d of %s failed in Docker, in ways that may not be your change (environment, or allowed to fail); check %s", len(shaky), plural(ran, "CI command"), verb(len(shaky), "it", "them")),
 			Details: append(shaky, d...)}
 	case passed == 0:
 		return Result{Check: name, Status: Manual, Summary: "none of the CI commands could run locally", Details: d}
 	}
-	s := fmt.Sprintf("all %d CI commands that could run passed in Docker", passed)
+	s := allOf(passed, "CI command") + " that could run passed in Docker"
 	if notRun > 0 {
 		s += fmt.Sprintf("; %d not run (see the Testing draft)", notRun)
 	}

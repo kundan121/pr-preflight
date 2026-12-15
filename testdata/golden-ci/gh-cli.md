@@ -34,4 +34,4 @@ Image `golang:latest`, from setup-go go-version-file go.mod (.github/workflows/l
 
 1. lint: `govulncheck_version=$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' .github/govulncheck-version)` (+1 line) (lint.yml:78)
 
-1 other PR jobs have no lint or test step and are left out.
+1 other PR job has no lint or test step and is left out.
