@@ -59,6 +59,10 @@ wrote down.
    Testing draft (here `/tmp/pr-testing.md`) with the commands that actually
    ran, their exit codes and trimmed output, plus a "Not run" list with
    reasons. Use it as the Testing section, and keep the "Not run" part.
+   Only use the draft if this run wrote it: the commit it names must be the
+   start of `git rev-parse HEAD`. An old file at that path can be left over
+   from another run or another repo. Without `--run` there is no draft, so
+   say the CI commands weren't run.
 
 ## Rules you must follow
 
