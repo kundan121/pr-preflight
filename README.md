@@ -17,8 +17,9 @@ lint and test commands in Docker.
 maintainers wrote down.** There's no LLM inside it: every result points at a
 line in the repo, so you can check it yourself.
 
-**Status:** v0.1 is close. `rules`, `check`, `check --run`, the agent skill and
-release packaging work. There's no tagged release yet.
+**Status:** v0.1.0 is the first release. `rules`, `check`, `check --run`, the
+agent skill and release packaging work. So far I've only tried the linux/amd64
+binary myself.
 
 ## What it checks
 
