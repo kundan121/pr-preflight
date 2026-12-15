@@ -48,6 +48,9 @@ jobs:
           GORELEASER_CURRENT_TAG: ${{ env.TAG }}
 
   image:
+    # Only push the image once the release exists, so a failed binaries job
+    # doesn't leave an image without a release.
+    needs: binaries
     if: github.event_name == 'push' || inputs.image
     runs-on: ubuntu-latest
     steps:
