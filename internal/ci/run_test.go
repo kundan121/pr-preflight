@@ -185,6 +185,11 @@ func TestTailKeepsEarlyErrors(t *testing.T) {
 	if got != want {
 		t.Errorf("lines:\n%q\nwant\n%q", got, want)
 	}
+	color := &tailWriter{max: 5}
+	fmt.Fprint(color, "\x1b[2m Tests \x1b[22m \x1b[1m\x1b[31m51 failed\x1b[39m\x1b[22m\n")
+	if got := color.lines(); len(got) != 1 || got[0] != " Tests  51 failed" {
+		t.Errorf("ANSI not stripped: %q", got)
+	}
 	short := &tailWriter{max: 5}
 	fmt.Fprint(short, "Error: x\ny\n")
 	if strings.Join(short.lines(), "|") != "Error: x|y" {

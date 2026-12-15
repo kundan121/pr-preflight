@@ -283,7 +283,12 @@ func (t *tailWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// ansiRe matches terminal escape sequences (colours, cursor moves), which
+// test runners print even when CI=true.
+var ansiRe = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07`)
+
 func (t *tailWriter) add(l string) {
+	l = ansiRe.ReplaceAllString(l, "")
 	t.total++
 	if len(t.errs) < maxErrorLines && errorLineRe.MatchString(l) {
 		t.errs = append(t.errs, l)
