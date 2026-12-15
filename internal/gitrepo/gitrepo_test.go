@@ -172,21 +172,77 @@ func TestSnapshotRelativeSubmodule(t *testing.T) {
 	testgit.Git(t, work, "-c", "protocol.file.allow=always", "submodule", "add", "-q", "../lib.git", "lib")
 	testgit.Git(t, work, "commit", "-q", "-m", "add lib")
 
-	// A clone that lives somewhere else and has no submodule checked out,
-	// but whose origin is the upstream.
-	other := filepath.Join(t.TempDir(), "elsewhere", "work")
-	testgit.Git(t, t.TempDir(), "clone", "-q", work, other)
-	testgit.Git(t, other, "remote", "set-url", "origin", upstream)
-	o := Repo{Dir: other}
+	// Clones that live somewhere else and have no submodule checked out:
+	// one whose origin is the upstream, and a fork clone whose origin is a
+	// fork with no lib.git next to it but which has an upstream remote.
+	fork := filepath.Join(t.TempDir(), "fork", "work.git")
+	testgit.Git(t, t.TempDir(), "clone", "-q", "--bare", work, fork)
+	for name, remotes := range map[string][][2]string{
+		"origin is upstream": {{"origin", upstream}},
+		"fork":               {{"origin", fork}, {"upstream", upstream}},
+	} {
+		other := filepath.Join(t.TempDir(), "elsewhere", "work")
+		testgit.Git(t, t.TempDir(), "clone", "-q", work, other)
+		testgit.Git(t, other, "remote", "set-url", "origin", remotes[0][1])
+		for _, rm := range remotes[1:] {
+			testgit.Git(t, other, "remote", "add", rm[0], rm[1])
+		}
+		o := Repo{Dir: other}
+		dest := filepath.Join(t.TempDir(), "snap")
+		if _, err := o.Snapshot(dest); err != nil {
+			t.Fatal(err)
+		}
+		if err := o.InitSubmodules(dest, false); err != nil {
+			t.Fatalf("%s: InitSubmodules = %v", name, err)
+		}
+		if b, _ := os.ReadFile(filepath.Join(dest, "lib", "lib.txt")); string(b) != "from lib\n" {
+			t.Errorf("%s: submodule file = %q", name, b)
+		}
+		// The snapshot's origin goes back to the local clone afterwards.
+		if got := strings.TrimSpace(testgit.Git(t, dest, "remote", "get-url", "origin")); strings.Contains(got, "fork") || got == upstream {
+			t.Errorf("%s: snapshot origin left as %q", name, got)
+		}
+	}
+}
+
+// A token in the remote URL must not end up in the snapshot, which is
+// copied into the job container.
+func TestSnapshotSubmoduleNoCredentials(t *testing.T) {
+	lib := testgit.Clone(t, "main", map[string]string{"lib.txt": "from lib\n"})
+	dir := testgit.Clone(t, "main", map[string]string{"README.md": "hi\n"})
+	testgit.Git(t, dir, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "lib")
+	testgit.Git(t, dir, "commit", "-q", "-m", "add lib")
+	testgit.Git(t, dir, "remote", "set-url", "origin", "https://me:ghp_FAKE000@example.invalid/me/repo.git")
+	r := Repo{Dir: dir}
 	dest := filepath.Join(t.TempDir(), "snap")
-	if _, err := o.Snapshot(dest); err != nil {
+	if _, err := r.Snapshot(dest); err != nil {
 		t.Fatal(err)
 	}
-	if err := o.InitSubmodules(dest, false); err != nil {
+	if err := r.InitSubmodules(dest, true); err != nil {
 		t.Fatalf("InitSubmodules = %v", err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dest, "lib", "lib.txt")); string(b) != "from lib\n" {
-		t.Errorf("submodule file = %q", b)
+	cfg, err := os.ReadFile(filepath.Join(dest, ".git", "config"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(cfg), "ghp_FAKE000") || strings.Contains(string(cfg), "example.invalid") {
+		t.Errorf("remote URL leaked into the snapshot config:\n%s", cfg)
+	}
+}
+
+func TestStripCredentials(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://me:tok@github.com/a/b.git": "https://github.com/a/b.git",
+		"https://tok@github.com/a/b.git":    "https://github.com/a/b.git",
+		"https://github.com/a/b.git":        "https://github.com/a/b.git",
+		"ssh://git:pw@github.com/a/b.git":   "ssh://git@github.com/a/b.git",
+		"ssh://git@github.com/a/b.git":      "ssh://git@github.com/a/b.git",
+		"git@github.com:a/b.git":            "git@github.com:a/b.git",
+		"/home/me/src/b":                    "/home/me/src/b",
+	} {
+		if got := stripCredentials(in); got != want {
+			t.Errorf("stripCredentials(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 func TestNotARepo(t *testing.T) {

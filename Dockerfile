@@ -3,14 +3,17 @@
 #
 #   docker run --rm -v "$PWD":/repo pr-preflight check /repo
 #   docker run --rm -v "$PWD":/repo -v /var/run/docker.sock:/var/run/docker.sock pr-preflight check --run /repo
-FROM golang:1.23-bookworm AS build
+# The build stage runs on the builder's own platform and cross-compiles, so
+# the arm64 image doesn't need Go running under QEMU.
+FROM --platform=$BUILDPLATFORM golang:1.23-bookworm AS build
 ARG VERSION=dev
+ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /pr-preflight ./cmd/pr-preflight
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /pr-preflight ./cmd/pr-preflight
 
 FROM alpine:3.20
 LABEL org.opencontainers.image.source=https://github.com/kundan121/pr-preflight
