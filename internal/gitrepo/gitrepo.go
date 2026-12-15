@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,7 +39,16 @@ func (c Commit) Short() string {
 }
 
 func (r Repo) git(args ...string) (string, error) {
+	return r.gitEnv(nil, args...)
+}
+
+// gitEnv runs git with extra environment variables on top of the current
+// environment.
+func (r Repo) gitEnv(env []string, args ...string) (string, error) {
 	cmd := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
+	if env != nil {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
@@ -115,13 +125,33 @@ func (r Repo) Snapshot(dest string) (string, error) {
 // InitSubmodules checks out the submodules of a Snapshot in dest, the way
 // actions/checkout does with `submodules: true`. A submodule already checked
 // out in r is cloned from there, so it works offline and matches what the
-// contributor has; others come from their configured URL. It does nothing
-// when the commit has no .gitmodules.
-func (r Repo) InitSubmodules(dest string) error {
+// contributor has. Others come from their configured URL, with relative URLs
+// resolved against the base repo (upstream if r has it, else origin); with
+// offline set they are skipped and an error says so. git is never allowed to
+// stop and ask for a password, and no credentials from r's remote URLs end
+// up in dest. It does nothing when the commit has no .gitmodules.
+func (r Repo) InitSubmodules(dest string, offline bool) (err error) {
 	if _, err := os.Stat(filepath.Join(dest, ".gitmodules")); err != nil {
 		return nil
 	}
 	d := Repo{Dir: dest}
+	// `submodule init` resolves ../lib.git against the snapshot's origin,
+	// which is the local clone. Point origin at the base repo for the init
+	// only, then put it back: dest is copied into the job container.
+	if base := r.baseRemoteURL(); base != "" {
+		orig, gerr := d.git("remote", "get-url", "origin")
+		if gerr != nil {
+			return gerr
+		}
+		if _, err := d.git("remote", "set-url", "origin", base); err != nil {
+			return err
+		}
+		defer func() {
+			if _, rerr := d.git("remote", "set-url", "origin", strings.TrimSpace(orig)); rerr != nil && err == nil {
+				err = rerr
+			}
+		}()
+	}
 	if _, err := d.git("submodule", "init"); err != nil {
 		return err
 	}
@@ -129,9 +159,11 @@ func (r Repo) InitSubmodules(dest string) error {
 	if err != nil {
 		return err
 	}
-	out, _ := d.git("config", "-f", ".gitmodules", "--get-regexp", `^submodule\..*\.path$`)
-	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
-		key, path, ok := strings.Cut(line, " ")
+	// -z: "key\nvalue\0" per entry, so paths with spaces parse correctly.
+	out, _ := d.git("config", "-z", "-f", ".gitmodules", "--get-regexp", `^submodule\..*\.path$`)
+	var localPaths, remote []string
+	for _, entry := range strings.Split(out, "\x00") {
+		key, path, ok := strings.Cut(entry, "\n")
 		if !ok {
 			continue
 		}
@@ -143,10 +175,66 @@ func (r Repo) InitSubmodules(dest string) error {
 			if _, err := d.git("config", "submodule."+name+".url", local); err != nil {
 				return err
 			}
+			localPaths = append(localPaths, path)
+		} else {
+			remote = append(remote, path)
 		}
 	}
-	_, err = d.git("-c", "protocol.file.allow=always", "submodule", "update", "--init", "--recursive", "--quiet")
+	args := []string{"-c", "protocol.file.allow=always", "submodule", "update", "--init", "--quiet"}
+	env := r.noPromptEnv()
+	if offline {
+		// No --recursive: a nested submodule would come from the network.
+		if len(localPaths) > 0 {
+			if _, err := d.gitEnv(env, append(append(args, "--"), localPaths...)...); err != nil {
+				return err
+			}
+		}
+		if len(remote) > 0 {
+			return fmt.Errorf("--offline: skipped submodules that aren't checked out locally: %s", strings.Join(remote, ", "))
+		}
+		return nil
+	}
+	_, err = d.gitEnv(env, append(args, "--recursive")...)
 	return err
+}
+
+// baseRemoteURL is the URL of the repo the PR goes to: upstream if r has
+// that remote (the fork workflow), else origin. Credentials are stripped.
+func (r Repo) baseRemoteURL() string {
+	for _, name := range []string{"upstream", "origin"} {
+		if out, err := r.git("remote", "get-url", name); err == nil && strings.TrimSpace(out) != "" {
+			return stripCredentials(strings.TrimSpace(out))
+		}
+	}
+	return ""
+}
+
+// stripCredentials drops userinfo from http(s) URLs (a token can sit in the
+// user or password part) and the password from other URL schemes. scp-style
+// git@host:path has no password and is left alone.
+func stripCredentials(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" || u.User == nil {
+		return raw
+	}
+	if u.Scheme == "http" || u.Scheme == "https" {
+		u.User = nil
+	} else {
+		u.User = url.User(u.User.Username())
+	}
+	return u.String()
+}
+
+// noPromptEnv makes git fail instead of asking for a password: no terminal
+// prompt, no Git Credential Manager window, and ssh in batch mode unless the
+// user has their own ssh command set up.
+func (r Repo) noPromptEnv() []string {
+	env := []string{"GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never"}
+	custom, _ := r.git("config", "--get", "core.sshCommand")
+	if os.Getenv("GIT_SSH_COMMAND") == "" && os.Getenv("GIT_SSH") == "" && strings.TrimSpace(custom) == "" {
+		env = append(env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
+	}
+	return env
 }
 
 // GitDir returns the absolute path of the .git directory.
