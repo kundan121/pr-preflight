@@ -1,13 +1,15 @@
 // Package gitrepo reads what pr-preflight needs from a local clone: the
 // commits and changed files of the current branch against a base, and a few
-// facts about origin. It only runs read-only git commands and never touches
-// the network.
+// facts about origin. It never changes the contributor's repo. The only
+// thing that can touch the network is InitSubmodules, for a submodule that
+// isn't checked out locally.
 package gitrepo
 
 import (
 	"bytes"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -108,6 +110,43 @@ func (r Repo) Snapshot(dest string) (string, error) {
 		return "", err
 	}
 	return sha, nil
+}
+
+// InitSubmodules checks out the submodules of a Snapshot in dest, the way
+// actions/checkout does with `submodules: true`. A submodule already checked
+// out in r is cloned from there, so it works offline and matches what the
+// contributor has; others come from their configured URL. It does nothing
+// when the commit has no .gitmodules.
+func (r Repo) InitSubmodules(dest string) error {
+	if _, err := os.Stat(filepath.Join(dest, ".gitmodules")); err != nil {
+		return nil
+	}
+	d := Repo{Dir: dest}
+	if _, err := d.git("submodule", "init"); err != nil {
+		return err
+	}
+	src, err := filepath.Abs(r.Dir)
+	if err != nil {
+		return err
+	}
+	out, _ := d.git("config", "-f", ".gitmodules", "--get-regexp", `^submodule\..*\.path$`)
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		key, path, ok := strings.Cut(line, " ")
+		if !ok {
+			continue
+		}
+		name := strings.TrimSuffix(strings.TrimPrefix(key, "submodule."), ".path")
+		local := filepath.Join(src, filepath.FromSlash(path))
+		// An unchecked-out submodule is an empty directory inside the parent's
+		// work tree, so look for its own .git rather than asking git.
+		if _, err := os.Stat(filepath.Join(local, ".git")); err == nil {
+			if _, err := d.git("config", "submodule."+name+".url", local); err != nil {
+				return err
+			}
+		}
+	}
+	_, err = d.git("-c", "protocol.file.allow=always", "submodule", "update", "--init", "--recursive", "--quiet")
+	return err
 }
 
 // GitDir returns the absolute path of the .git directory.

@@ -109,6 +109,44 @@ func TestSnapshotAndDirty(t *testing.T) {
 	if _, err := (Repo{Dir: t.TempDir()}).Snapshot(filepath.Join(t.TempDir(), "x")); err == nil {
 		t.Error("snapshot of a non-repo should fail")
 	}
+	if err := r.InitSubmodules(dest); err != nil {
+		t.Errorf("InitSubmodules without .gitmodules = %v", err)
+	}
+}
+
+func TestSnapshotSubmodules(t *testing.T) {
+	lib := testgit.Clone(t, "main", map[string]string{"lib.txt": "from lib\n"})
+	dir := testgit.Clone(t, "main", map[string]string{"README.md": "hi\n"})
+	testgit.Git(t, dir, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "vendor/lib")
+	// Point the committed URL somewhere that doesn't exist: the local
+	// checkout must be used instead, with no network.
+	testgit.Git(t, dir, "config", "-f", ".gitmodules", "submodule.vendor/lib.url", "/nonexistent/lib.git")
+	testgit.Git(t, dir, "add", ".gitmodules")
+	testgit.Git(t, dir, "commit", "-q", "-m", "add lib")
+
+	r := Repo{Dir: dir}
+	dest := filepath.Join(t.TempDir(), "snap")
+	if _, err := r.Snapshot(dest); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.InitSubmodules(dest); err != nil {
+		t.Fatalf("InitSubmodules = %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dest, "vendor", "lib", "lib.txt")); string(b) != "from lib\n" {
+		t.Errorf("submodule file = %q", b)
+	}
+
+	// A submodule that isn't checked out locally falls back to its URL;
+	// here that URL is bad, so it fails and the caller warns.
+	plain := filepath.Join(t.TempDir(), "plain")
+	testgit.Git(t, filepath.Dir(plain), "clone", "-q", dir, plain)
+	dest2 := filepath.Join(t.TempDir(), "snap2")
+	if _, err := (Repo{Dir: plain}).Snapshot(dest2); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Repo{Dir: plain}).InitSubmodules(dest2); err == nil {
+		t.Error("InitSubmodules with an unreachable URL should fail")
+	}
 }
 
 func TestNotARepo(t *testing.T) {

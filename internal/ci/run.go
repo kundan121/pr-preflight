@@ -99,7 +99,8 @@ type JobOutcome struct {
 type RunOptions struct {
 	RepoDir      string
 	LogDir       string        // a log file per step goes here ("" = none)
-	Timeout      time.Duration // per step
+	Timeout      time.Duration // per step, unless the workflow sets timeout-minutes
+	ForceTimeout bool          // use Timeout even where the workflow sets one (an explicit --timeout)
 	StartTimeout time.Duration // pulling and starting the image
 	Progress     io.Writer     // one line per step ("" = quiet)
 }
@@ -257,7 +258,7 @@ func runStep(ctx context.Context, d Docker, id string, s Step, opt RunOptions, l
 		}
 	}
 	limit := opt.Timeout
-	if s.Timeout > 0 {
+	if s.Timeout > 0 && !opt.ForceTimeout {
 		limit = s.Timeout
 	}
 	sctx, cancel := context.WithTimeout(ctx, limit)

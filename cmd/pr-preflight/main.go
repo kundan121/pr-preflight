@@ -38,7 +38,8 @@ Flags for check (plus --json and --default-branch):
   --user <login>            your GitHub login, to check you are the assignee
   --run                     run the CI lint/test commands in Docker (one throwaway container per job)
   --job <text>              with --run, only jobs whose name contains <text>
-  --timeout <duration>      with --run, limit per command (default 10m)
+  --timeout <duration>      with --run, limit per command (default: the workflow's timeout-minutes, else 10m;
+                            if you pass it, it wins over the workflow)
   --offline                 with --run, give containers no network
   --testing <file>          with --run, where to write the Testing draft (default: .git/pr-preflight/testing.md)
 
