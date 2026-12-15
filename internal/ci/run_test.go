@@ -220,6 +220,12 @@ func TestRunStepTimeoutFromWorkflow(t *testing.T) {
 	if o := res[0].Steps[0]; o.Doubt != "timed out after 30ms" {
 		t.Errorf("step timeout: %+v", o)
 	}
+	// An explicit --timeout beats the workflow's value.
+	d = &fakeDocker{hang: "sleep"}
+	res = Run(context.Background(), d, oneJob(nil, Step{Run: "sleep", Timeout: time.Hour}), RunOptions{Timeout: 30 * time.Millisecond, ForceTimeout: true})
+	if o := res[0].Steps[0]; o.Doubt != "timed out after 30ms" {
+		t.Errorf("forced timeout: %+v", o)
+	}
 }
 
 func TestRunStartFailure(t *testing.T) {
