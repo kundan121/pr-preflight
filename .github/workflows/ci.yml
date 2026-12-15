@@ -22,6 +22,21 @@ jobs:
         env:
           PRP_DOCKER_TEST: "1"
 
+  # Catches a broken release config or Dockerfile before a tag is pushed.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: check
+      - run: docker build --build-arg VERSION=ci -t pr-preflight:ci .
+      - run: docker run --rm pr-preflight:ci version
+
   lint:
     runs-on: ubuntu-latest
     steps:

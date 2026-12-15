@@ -15,6 +15,27 @@ maintainers wrote down.
 **Status:** early work in progress. `rules`, `check` and `check --run` work;
 packaging and the agent skill are next.
 
+## Install
+
+Binaries for Linux, macOS and Windows (amd64 and arm64) are on the
+[releases page](https://github.com/kundan121/pr-preflight/releases). You need
+`git` on your PATH, and Docker if you want `check --run`.
+
+With Go 1.23 or newer:
+
+```sh
+go install github.com/kundan121/pr-preflight/cmd/pr-preflight@latest
+```
+
+Or the Docker image, which has git and the docker CLI in it:
+
+```sh
+docker run --rm -v "$PWD":/repo ghcr.io/kundan121/pr-preflight:<version> check /repo
+# for check --run, also mount the Docker socket:
+docker run --rm -v "$PWD":/repo -v /var/run/docker.sock:/var/run/docker.sock \
+  ghcr.io/kundan121/pr-preflight:<version> check --run /repo
+```
+
 ## Usage
 
 ```sh
