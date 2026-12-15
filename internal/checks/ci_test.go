@@ -25,6 +25,10 @@ func TestCICommands(t *testing.T) {
 		t.Errorf("plan result = %q %v", r.Summary, r.Details)
 	}
 
+	one := ciPlan()
+	one.Jobs[0].Steps = one.Jobs[0].Steps[:1]
+	expect(t, ciCommands(Input{CI: one}), Manual, "CI runs 1 command on PRs (ci.yml / test); run it, or rerun with --run to run it in Docker")
+
 	p := ciPlan()
 	steps := p.Jobs[0].Steps
 	ok := []ci.JobOutcome{{Job: p.Jobs[0], Steps: []ci.Outcome{

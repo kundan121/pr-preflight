@@ -56,7 +56,7 @@ func TestSignoff(t *testing.T) {
 	good := []gitrepo.Commit{{SHA: "aaaaaaaaaaaa", Subject: "one", Body: signed}}
 	bad := append(good, gitrepo.Commit{SHA: "bbbbbbbbbbbb", Subject: "two", Body: "no trailer"},
 		gitrepo.Commit{SHA: "cccccccccccc", Subject: "Merge branch 'main' into feature"})
-	expect(t, signoff(Input{Commits: good}, dco), Pass, "all 1 commits")
+	expect(t, signoff(Input{Commits: good}, dco), Pass, "the 1 commit is signed off")
 	r := signoff(Input{Commits: bad, Base: "main", BaseRef: "upstream/main"}, dco)
 	expect(t, r, Fail, "1 of 3 commits")
 	if !strings.Contains(strings.Join(r.Details, "\n"), "bbbbbbbbbb two") {
@@ -70,6 +70,9 @@ func TestSignoff(t *testing.T) {
 	merge := []gitrepo.Commit{{SHA: "e", Subject: "sync with upstream", Parents: 2}}
 	expect(t, signoff(Input{Commits: append(good, merge...)}, dco), Pass, "")
 	expect(t, signoff(Input{}, dco), Manual, "no commits")
+	// Counts of 1 read in the singular.
+	expect(t, signoff(Input{Commits: good[:1]}, dco), Pass, "the 1 commit is signed off")
+	expect(t, signoff(Input{Commits: []gitrepo.Commit{{SHA: "d", Subject: "x"}}}, dco), Fail, "1 of 1 commit has no Signed-off-by line")
 	expect(t, signoff(Input{Commits: bad}, nil), Skip, "")
 	// A "Signed-off-by" mention mid-sentence is not a trailer.
 	expect(t, signoff(Input{Commits: []gitrepo.Commit{{SHA: "d", Subject: "x", Body: "remember Signed-off-by: later"}}}, dco), Fail, "")
@@ -78,7 +81,8 @@ func TestSignoff(t *testing.T) {
 func TestCommitFormat(t *testing.T) {
 	conv := []rules.Requirement{req(rules.CommitFormat, "Commit messages must follow Conventional Commits.")}
 	cs := []gitrepo.Commit{{SHA: "a", Subject: "feat(api): add x"}, {SHA: "b", Subject: "fix!: drop y"}}
-	expect(t, commitFormat(Input{Commits: cs}, conv), Pass, "conventional-commit format")
+	expect(t, commitFormat(Input{Commits: cs}, conv), Pass, "all 2 commits follow conventional-commit format")
+	expect(t, commitFormat(Input{Commits: cs[:1]}, conv), Pass, "the 1 commit follows conventional-commit format")
 	cs = append(cs, gitrepo.Commit{SHA: "c", Subject: "Update stuff"})
 	expect(t, commitFormat(Input{Commits: cs}, conv), Fail, "1 commit doesn't follow")
 

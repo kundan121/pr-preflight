@@ -33,7 +33,7 @@ type RulesMeta struct {
 func RulesMarkdown(w io.Writer, meta RulesMeta, reqs []rules.Requirement) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Contributing rules found in %s\n\n", meta.Path)
-	fmt.Fprintf(&b, "%d requirements from %d files.", len(reqs), len(meta.Sources))
+	fmt.Fprintf(&b, "%s from %s.", plural(len(reqs), "requirement"), plural(len(meta.Sources), "file"))
 	if meta.DefaultBranch != "" {
 		fmt.Fprintf(&b, " Default branch: `%s`.", meta.DefaultBranch)
 	}

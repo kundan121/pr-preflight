@@ -178,11 +178,11 @@ func signoff(in Input, reqs []rules.Requirement) Result {
 			ref = in.Base
 		}
 		return Result{Check: name, Status: Fail,
-			Summary:  fmt.Sprintf("%d of %d commits have no Signed-off-by line", len(bad), len(in.Commits)),
+			Summary:  fmt.Sprintf("%d of %s %s no Signed-off-by line", len(bad), plural(len(in.Commits), "commit"), verb(len(bad), "has", "have")),
 			Details:  append(bad, "Fix with: git rebase --signoff "+ref),
 			Evidence: ev}
 	}
-	return Result{Check: name, Status: Pass, Summary: fmt.Sprintf("all %d commits are signed off", len(in.Commits)), Evidence: ev}
+	return Result{Check: name, Status: Pass, Summary: allOf(len(in.Commits), "commit") + " " + verb(len(in.Commits), "is", "are") + " signed off", Evidence: ev}
 }
 
 func isMerge(c gitrepo.Commit) bool {
@@ -240,13 +240,10 @@ func commitFormat(in Input, reqs []rules.Requirement) Result {
 		what += fmt.Sprintf(" and the %d-character subject limit", maxLen)
 	}
 	if len(bad) > 0 {
-		who := fmt.Sprintf("%d commits don't", len(bad))
-		if len(bad) == 1 {
-			who = "1 commit doesn't"
-		}
+		who := plural(len(bad), "commit") + " " + verb(len(bad), "doesn't", "don't")
 		return Result{Check: name, Status: Fail, Summary: who + " follow " + what, Details: bad, Evidence: ev}
 	}
-	return Result{Check: name, Status: Pass, Summary: fmt.Sprintf("all %d commits follow %s", len(in.Commits), what), Evidence: ev}
+	return Result{Check: name, Status: Pass, Summary: allOf(len(in.Commits), "commit") + " " + verb(len(in.Commits), "follows", "follow") + " " + what, Evidence: ev}
 }
 
 func changeset(in Input, reqs []rules.Requirement) Result {
@@ -478,11 +475,22 @@ func plural(n int, noun string) string {
 
 // requiredSections is "1 required template section" or "N required
 // template sections".
-func requiredSections(n int) string {
+func requiredSections(n int) string { return plural(n, "required template section") }
+
+// verb picks the singular or plural form for a count: verb(1, "is", "are").
+func verb(n int, one, many string) string {
 	if n == 1 {
-		return "1 required template section"
+		return one
 	}
-	return fmt.Sprintf("%d required template sections", n)
+	return many
+}
+
+// allOf is "the 1 commit" or "all 3 commits".
+func allOf(n int, noun string) string {
+	if n == 1 {
+		return "the 1 " + noun
+	}
+	return "all " + plural(n, noun)
 }
 
 // checkboxOnly reports whether a section is nothing but "- [ ]" items.
