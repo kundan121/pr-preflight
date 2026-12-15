@@ -190,7 +190,7 @@ func runCIJobs(in *checks.Input, repo gitrepo.Repo, opt ci.RunOptions, offline b
 		fmt.Fprintf(stderr, "pr-preflight check: --run needs a commit to run on: %v\n", err)
 		return exitError
 	}
-	if err := repo.InitSubmodules(snap); err != nil {
+	if err := repo.InitSubmodules(snap, offline); err != nil {
 		fmt.Fprintf(stderr, "pr-preflight: couldn't check out submodules, steps that need them may fail: %v\n", err)
 	}
 	in.CICommit, in.CIDirty = sha[:12], repo.Dirty()

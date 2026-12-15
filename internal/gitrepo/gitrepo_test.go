@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/kundan121/pr-preflight/internal/testgit"
@@ -109,7 +110,7 @@ func TestSnapshotAndDirty(t *testing.T) {
 	if _, err := (Repo{Dir: t.TempDir()}).Snapshot(filepath.Join(t.TempDir(), "x")); err == nil {
 		t.Error("snapshot of a non-repo should fail")
 	}
-	if err := r.InitSubmodules(dest); err != nil {
+	if err := r.InitSubmodules(dest, false); err != nil {
 		t.Errorf("InitSubmodules without .gitmodules = %v", err)
 	}
 }
@@ -117,38 +118,77 @@ func TestSnapshotAndDirty(t *testing.T) {
 func TestSnapshotSubmodules(t *testing.T) {
 	lib := testgit.Clone(t, "main", map[string]string{"lib.txt": "from lib\n"})
 	dir := testgit.Clone(t, "main", map[string]string{"README.md": "hi\n"})
-	testgit.Git(t, dir, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "vendor/lib")
+	// A path with a space, to check the .gitmodules parsing.
+	testgit.Git(t, dir, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "vendor/my lib")
 	// Point the committed URL somewhere that doesn't exist: the local
 	// checkout must be used instead, with no network.
-	testgit.Git(t, dir, "config", "-f", ".gitmodules", "submodule.vendor/lib.url", "/nonexistent/lib.git")
+	testgit.Git(t, dir, "config", "-f", ".gitmodules", "submodule.vendor/my lib.url", "/nonexistent/lib.git")
 	testgit.Git(t, dir, "add", ".gitmodules")
 	testgit.Git(t, dir, "commit", "-q", "-m", "add lib")
 
 	r := Repo{Dir: dir}
-	dest := filepath.Join(t.TempDir(), "snap")
-	if _, err := r.Snapshot(dest); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.InitSubmodules(dest); err != nil {
-		t.Fatalf("InitSubmodules = %v", err)
-	}
-	if b, _ := os.ReadFile(filepath.Join(dest, "vendor", "lib", "lib.txt")); string(b) != "from lib\n" {
-		t.Errorf("submodule file = %q", b)
+	for _, offline := range []bool{false, true} {
+		dest := filepath.Join(t.TempDir(), "snap")
+		if _, err := r.Snapshot(dest); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.InitSubmodules(dest, offline); err != nil {
+			t.Fatalf("InitSubmodules(offline=%v) = %v", offline, err)
+		}
+		if b, _ := os.ReadFile(filepath.Join(dest, "vendor", "my lib", "lib.txt")); string(b) != "from lib\n" {
+			t.Errorf("offline=%v: submodule file = %q", offline, b)
+		}
 	}
 
 	// A submodule that isn't checked out locally falls back to its URL;
-	// here that URL is bad, so it fails and the caller warns.
+	// here that URL is bad, so it fails (without prompting) and the caller
+	// warns. With --offline it isn't tried at all.
 	plain := filepath.Join(t.TempDir(), "plain")
 	testgit.Git(t, filepath.Dir(plain), "clone", "-q", dir, plain)
-	dest2 := filepath.Join(t.TempDir(), "snap2")
-	if _, err := (Repo{Dir: plain}).Snapshot(dest2); err != nil {
+	p := Repo{Dir: plain}
+	dest := filepath.Join(t.TempDir(), "snap2")
+	if _, err := p.Snapshot(dest); err != nil {
 		t.Fatal(err)
 	}
-	if err := (Repo{Dir: plain}).InitSubmodules(dest2); err == nil {
+	if err := p.InitSubmodules(dest, false); err == nil {
 		t.Error("InitSubmodules with an unreachable URL should fail")
+	}
+	dest = filepath.Join(t.TempDir(), "snap3")
+	if _, err := p.Snapshot(dest); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.InitSubmodules(dest, true); err == nil || !strings.Contains(err.Error(), "--offline") || !strings.Contains(err.Error(), "vendor/my lib") {
+		t.Errorf("offline InitSubmodules = %v, want a --offline skip error", err)
 	}
 }
 
+// A relative submodule URL resolves against the contributor's origin, as on
+// GitHub, not against the folder the clone happens to be in.
+func TestSnapshotRelativeSubmodule(t *testing.T) {
+	work := testgit.Clone(t, "main", map[string]string{"README.md": "hi\n"})
+	upstream := strings.TrimSpace(testgit.Git(t, work, "remote", "get-url", "origin"))
+	lib := testgit.Clone(t, "main", map[string]string{"lib.txt": "from lib\n"})
+	testgit.Git(t, filepath.Dir(upstream), "clone", "-q", "--bare", lib, filepath.Join(filepath.Dir(upstream), "lib.git"))
+	testgit.Git(t, work, "-c", "protocol.file.allow=always", "submodule", "add", "-q", "../lib.git", "lib")
+	testgit.Git(t, work, "commit", "-q", "-m", "add lib")
+
+	// A clone that lives somewhere else and has no submodule checked out,
+	// but whose origin is the upstream.
+	other := filepath.Join(t.TempDir(), "elsewhere", "work")
+	testgit.Git(t, t.TempDir(), "clone", "-q", work, other)
+	testgit.Git(t, other, "remote", "set-url", "origin", upstream)
+	o := Repo{Dir: other}
+	dest := filepath.Join(t.TempDir(), "snap")
+	if _, err := o.Snapshot(dest); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.InitSubmodules(dest, false); err != nil {
+		t.Fatalf("InitSubmodules = %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dest, "lib", "lib.txt")); string(b) != "from lib\n" {
+		t.Errorf("submodule file = %q", b)
+	}
+}
 func TestNotARepo(t *testing.T) {
 	r := Repo{Dir: t.TempDir()}
 	if r.IsRepo() || r.CurrentBranch() != "" || r.DefaultBranch() != "" {

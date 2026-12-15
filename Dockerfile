@@ -13,6 +13,8 @@ COPY internal ./internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /pr-preflight ./cmd/pr-preflight
 
 FROM alpine:3.20
+LABEL org.opencontainers.image.source=https://github.com/kundan121/pr-preflight
+LABEL org.opencontainers.image.licenses=MIT
 RUN apk add --no-cache git docker-cli \
  && git config --system --add safe.directory '*'
 COPY --from=build /pr-preflight /usr/local/bin/pr-preflight

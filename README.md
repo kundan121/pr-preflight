@@ -99,7 +99,8 @@ and similar version files. With no setup action it falls back to
   commands can't change your checkout. It is started with
   `--rm` and `no-new-privileges`, and stopped when the job ends.
 - The network is on, because most test suites download dependencies. Use
-  `--offline` to run with `--network none`.
+  `--offline` to run with `--network none`. Submodules are cloned from your
+  local checkout when you have one; `--offline` skips the ones you don't.
 - Each step has a timeout: the workflow's `timeout-minutes` if it sets one,
   else `--timeout` (default 10m). A job stops at its first failing step, like
   on GitHub, except for `continue-on-error` steps. Use `--job` to run only some

@@ -40,7 +40,8 @@ Flags for check (plus --json and --default-branch):
   --job <text>              with --run, only jobs whose name contains <text>
   --timeout <duration>      with --run, limit per command (default: the workflow's timeout-minutes, else 10m;
                             if you pass it, it wins over the workflow)
-  --offline                 with --run, give containers no network
+  --offline                 with --run, give containers no network and don't fetch
+                            submodules that aren't checked out locally
   --testing <file>          with --run, where to write the Testing draft (default: .git/pr-preflight/testing.md)
 
 Flags for ci: --json, --job <text>

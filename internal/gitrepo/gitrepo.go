@@ -38,7 +38,16 @@ func (c Commit) Short() string {
 }
 
 func (r Repo) git(args ...string) (string, error) {
+	return r.gitEnv(nil, args...)
+}
+
+// gitEnv runs git with extra environment variables on top of the current
+// environment.
+func (r Repo) gitEnv(env []string, args ...string) (string, error) {
 	cmd := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
+	if env != nil {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
@@ -115,13 +124,22 @@ func (r Repo) Snapshot(dest string) (string, error) {
 // InitSubmodules checks out the submodules of a Snapshot in dest, the way
 // actions/checkout does with `submodules: true`. A submodule already checked
 // out in r is cloned from there, so it works offline and matches what the
-// contributor has; others come from their configured URL. It does nothing
-// when the commit has no .gitmodules.
-func (r Repo) InitSubmodules(dest string) error {
+// contributor has. Others come from their configured URL, with relative URLs
+// resolved against r's origin; with offline set they are skipped and an
+// error says so. git is never allowed to stop and ask for a password. It
+// does nothing when the commit has no .gitmodules.
+func (r Repo) InitSubmodules(dest string, offline bool) error {
 	if _, err := os.Stat(filepath.Join(dest, ".gitmodules")); err != nil {
 		return nil
 	}
 	d := Repo{Dir: dest}
+	// The snapshot's origin is the local clone. Point it at r's origin so a
+	// relative URL like ../lib.git resolves the way it does on GitHub.
+	if url, err := r.git("remote", "get-url", "origin"); err == nil && strings.TrimSpace(url) != "" {
+		if _, err := d.git("remote", "set-url", "origin", strings.TrimSpace(url)); err != nil {
+			return err
+		}
+	}
 	if _, err := d.git("submodule", "init"); err != nil {
 		return err
 	}
@@ -129,9 +147,11 @@ func (r Repo) InitSubmodules(dest string) error {
 	if err != nil {
 		return err
 	}
-	out, _ := d.git("config", "-f", ".gitmodules", "--get-regexp", `^submodule\..*\.path$`)
-	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
-		key, path, ok := strings.Cut(line, " ")
+	// -z: "key\nvalue\0" per entry, so paths with spaces parse correctly.
+	out, _ := d.git("config", "-z", "-f", ".gitmodules", "--get-regexp", `^submodule\..*\.path$`)
+	var localPaths, remote []string
+	for _, entry := range strings.Split(out, "\x00") {
+		key, path, ok := strings.Cut(entry, "\n")
 		if !ok {
 			continue
 		}
@@ -143,9 +163,28 @@ func (r Repo) InitSubmodules(dest string) error {
 			if _, err := d.git("config", "submodule."+name+".url", local); err != nil {
 				return err
 			}
+			localPaths = append(localPaths, path)
+		} else {
+			remote = append(remote, path)
 		}
 	}
-	_, err = d.git("-c", "protocol.file.allow=always", "submodule", "update", "--init", "--recursive", "--quiet")
+	args := []string{"-c", "protocol.file.allow=always", "submodule", "update", "--init", "--recursive", "--quiet"}
+	noPrompt := []string{"GIT_TERMINAL_PROMPT=0"}
+	if os.Getenv("GIT_SSH_COMMAND") == "" {
+		noPrompt = append(noPrompt, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
+	}
+	if offline {
+		if len(localPaths) > 0 {
+			if _, err := d.gitEnv(noPrompt, append(append(args, "--"), localPaths...)...); err != nil {
+				return err
+			}
+		}
+		if len(remote) > 0 {
+			return fmt.Errorf("--offline: skipped submodules that aren't checked out locally: %s", strings.Join(remote, ", "))
+		}
+		return nil
+	}
+	_, err = d.gitEnv(noPrompt, args...)
 	return err
 }
 
