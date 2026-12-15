@@ -61,7 +61,11 @@ func PlanMarkdown(out io.Writer, repo string, p *ci.Plan) error {
 		}
 	}
 	if len(p.Ignored) > 0 {
-		fmt.Fprintf(w, "\n%d other PR jobs have no lint or test step and are left out.\n", len(p.Ignored))
+		if len(p.Ignored) == 1 {
+			fmt.Fprintln(w, "\n1 other PR job has no lint or test step and is left out.")
+		} else {
+			fmt.Fprintf(w, "\n%d other PR jobs have no lint or test step and are left out.\n", len(p.Ignored))
+		}
 	}
 	for _, x := range p.Warnings {
 		fmt.Fprintf(w, "\nWarning: %s\n", x)

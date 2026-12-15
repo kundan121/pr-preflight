@@ -80,4 +80,4 @@ Image `node:lts`, from checkout-and-setup-node (.github/workflows/pr.yml:146).
 11. other: `pnpm -C packages/zone.js electrontest` (pr.yml:178)
 12. test: `pnpm -C packages/zone.js/test/typings test` (pr.yml:179)
 
-1 other PR jobs have no lint or test step and are left out.
+1 other PR job has no lint or test step and is left out.

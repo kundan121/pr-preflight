@@ -44,7 +44,7 @@ func TestCICommands(t *testing.T) {
 		{Step: steps[0], Ran: true, Exit: 1, Log: "/l/01.log"}, {Step: steps[1], Why: "x"}, {Step: steps[2], Why: "an earlier step in the job failed"},
 	}}}
 	r = ciCommands(Input{CI: p, CIRan: true, CIResults: bad})
-	expect(t, r, Fail, "1 of 1 CI commands failed")
+	expect(t, r, Fail, "1 of 1 CI command failed in Docker")
 	if r.Details[0] != "ci.yml / test: `go vet ./...` exit 1 (log: /l/01.log)" {
 		t.Errorf("details = %v", r.Details)
 	}
@@ -53,7 +53,7 @@ func TestCICommands(t *testing.T) {
 	missing := []ci.JobOutcome{{Job: p.Jobs[0], Steps: []ci.Outcome{
 		{Step: steps[0], Ran: true}, {Step: steps[2], Ran: true, Exit: 127, Missing: "make"},
 	}}}
-	expect(t, ciCommands(Input{CI: p, CIRan: true, CIResults: missing}), Pass, "all 1 CI commands that could run passed in Docker; 1 not run")
+	expect(t, ciCommands(Input{CI: p, CIRan: true, CIResults: missing}), Pass, "the 1 CI command that could run passed in Docker; 1 not run")
 
 	// Environment-suspect failures are ⚠️, not ❌; a dirty tree is mentioned.
 	shaky := []ci.JobOutcome{{Job: p.Jobs[0], Steps: []ci.Outcome{
@@ -61,6 +61,7 @@ func TestCICommands(t *testing.T) {
 	}}}
 	r = ciCommands(Input{CI: p, CIRan: true, CIResults: shaky, CIDirty: true, CICommit: "abc123"})
 	expect(t, r, Manual, "1 of 2 CI commands failed in Docker, in ways that may not be your change")
+	expect(t, r, Manual, "allowed to fail); check it")
 	if r.Details[0] != "ci.yml / test: `go test ./...` (+1 line) exit 1, not counted: the job uses services (pg) that weren't started (log: /l/2.log)" ||
 		!strings.Contains(r.Details[1], "the run used the last commit (abc123)") {
 		t.Errorf("details = %v", r.Details)
