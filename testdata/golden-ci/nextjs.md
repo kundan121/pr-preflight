@@ -8,7 +8,7 @@ Image `node:lts`, from setup-node node-version-file .node-version (.github/workf
 
 1. not run (uses ${{ github.event.after }}, which only exists on GitHub): `echo "${{ github.event.after }}"` (build_and_deploy.yml:59)
    - env TURBO_TEAM not set (it uses ${{ vars.TURBO_TEAM }})
-2. setup: `npm i -g "corepack@${COREPACK_VERSION}"` (+1 lines) (build_and_deploy.yml:66)
+2. setup: `npm i -g "corepack@${COREPACK_VERSION}"` (+1 line) (build_and_deploy.yml:66)
    - env TURBO_TEAM not set (it uses ${{ vars.TURBO_TEAM }})
 3. lint: `RELEASE_VERSION="$(node ./scripts/check-is-release.js 2> /dev/null || :)"` (+47 lines) (build_and_deploy.yml:70)
    - env GIT_REF not set (it uses ${{ github.ref }})
@@ -37,7 +37,7 @@ Note: also sets up Rust; it isn't in the image.
 5. other: `node scripts/normalize-version-bump.js` (build_and_deploy.yml:311)
    - env NEXT_SKIP_BUILD_CACHE not set (it uses ${{ contains(fromJSON('["production","staging","force-preview"]'), needs.deploy-target.outputs.value) && '1' || '' }})
    - env TURBO_TEAM not set (it uses ${{ vars.TURBO_TEAM }})
-6. other: `pnpm dlx turbo@${TURBO_VERSION} run rust-fingerprint ${TURBO_ARGS}` (+1 lines) (build_and_deploy.yml:316)
+6. other: `pnpm dlx turbo@${TURBO_VERSION} run rust-fingerprint ${TURBO_ARGS}` (+1 line) (build_and_deploy.yml:316)
    - condition `${{ matrix.docker && !env.NEXT_SKIP_BUILD_CACHE }}` can't be checked locally; assumed true
    - env NEXT_SKIP_BUILD_CACHE not set (it uses ${{ contains(fromJSON('["production","staging","force-preview"]'), needs.deploy-target.outputs.value) && '1' || '' }})
    - env TURBO_TEAM not set (it uses ${{ vars.TURBO_TEAM }})
@@ -71,7 +71,7 @@ Note: job condition `${{ needs.deploy-target.outputs.value != 'production' }}` c
 
 1. other: `sudo ethtool -K eth0 tx off rx off` (build_and_deploy.yml:603)
    - env TURBO_TEAM not set (it uses ${{ vars.TURBO_TEAM }})
-2. setup: `npm i -g "corepack@${COREPACK_VERSION}"` (+1 lines) (build_and_deploy.yml:624)
+2. setup: `npm i -g "corepack@${COREPACK_VERSION}"` (+1 line) (build_and_deploy.yml:624)
    - env TURBO_TEAM not set (it uses ${{ vars.TURBO_TEAM }})
 3. not run (uses ${{ github.event.pull_request.head.sha || github.event.after || github.sha }}, which only exists on GitHub): `node scripts/create-preview-tarballs.js "${{ github.event.pull_request.head.sha || github.event.after || github.sha }}" "/tmp/preview-tarballs" "${{ vars.PREVIEW_BUILDS_BASE_URL }}"` (build_and_deploy.yml:646)
    - env TURBO_TEAM not set (it uses ${{ vars.TURBO_TEAM }})
@@ -93,7 +93,7 @@ Image `buildpack-deps:bookworm`, from no setup action found; generic image.
 Image `node:22`, from setup-node node-version 22 (.github/workflows/build_and_test.yml:167).
 Note: job condition `${{ needs.changes.outputs.docs-only == 'false' }}` can't be checked locally; assumed true.
 
-1. setup: `npm i -g "corepack@${COREPACK_VERSION}"` (+1 lines) (build_and_test.yml:174)
+1. setup: `npm i -g "corepack@${COREPACK_VERSION}"` (+1 line) (build_and_test.yml:174)
 2. other: `echo STORE_PATH="$(pnpm store path)" >> "$GITHUB_OUTPUT"` (build_and_test.yml:187)
 3. setup: `pnpm install` (build_and_test.yml:200)
 4. test: `exec node run-tests.js --timings --write-timings -g 1/1` (build_and_test.yml:203)

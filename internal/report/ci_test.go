@@ -76,7 +76,7 @@ func TestTestingMarkdown(t *testing.T) {
 	want := "## Testing\n\n" +
 		"Ran the PR checks from the repo's CI workflows locally in Docker on commit abc123def456 (pr-preflight v0.1.0):\n\n" +
 		"- ✅ `go vet ./...` (ci.yml / test, `golang:1.23`): exit 0, 3s\n" +
-		"- ❌ `go test ./...` (+1 lines) (ci.yml / test, `golang:1.23`): exit 1, 1m2s\n\n" +
+		"- ❌ `go test ./...` (+1 line) (ci.yml / test, `golang:1.23`): exit 1, 1m2s\n\n" +
 		"  ```\n  --- FAIL: TestX\n  FAIL\n  ```\n\n" +
 		"Not run:\n\n" +
 		"- `golangci/golangci-lint-action` (ci.yml / test, ci.yml:12): GitHub action; runs only on GitHub\n" +

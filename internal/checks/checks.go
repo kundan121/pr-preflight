@@ -468,6 +468,14 @@ func prTemplate(in Input, reqs []rules.Requirement) Result {
 	return Result{Check: name, Status: Pass, Summary: summary, Details: details, Evidence: ev}
 }
 
+// plural formats a count with a noun: "1 source file", "3 source files".
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
 // requiredSections is "1 required template section" or "N required
 // template sections".
 func requiredSections(n int) string {
@@ -521,7 +529,7 @@ func testsTouched(in Input, reqs []rules.Requirement) Result {
 	case len(src) == 0:
 		return Result{Check: name, Status: Pass, Summary: "no source files changed", Evidence: ev}
 	case len(tests) > 0:
-		return Result{Check: name, Status: Pass, Summary: fmt.Sprintf("%d source and %d test files changed", len(src), len(tests)), Evidence: ev}
+		return Result{Check: name, Status: Pass, Summary: plural(len(src), "source file") + " and " + plural(len(tests), "test file") + " changed", Evidence: ev}
 	}
 	n := len(src)
 	sort.Strings(src)
@@ -529,7 +537,7 @@ func testsTouched(in Input, reqs []rules.Requirement) Result {
 		src = append(src[:5], "...")
 	}
 	return Result{Check: name, Status: Manual,
-		Summary:  fmt.Sprintf("%d source files changed but no test files; the repo asks for tests", n),
+		Summary:  plural(n, "source file") + " changed but no test files; the repo asks for tests",
 		Details:  append([]string{"Changed: " + strings.Join(src, ", ")}, "Add tests, or say in the PR why none are needed."),
 		Evidence: ev}
 }

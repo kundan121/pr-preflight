@@ -199,7 +199,8 @@ func TestPRTemplateOneCheckbox(t *testing.T) {
 func TestTestsTouched(t *testing.T) {
 	tr := []rules.Requirement{req(rules.TestsRequired, "add tests")}
 	expect(t, testsTouched(Input{Changed: []string{"README.md"}}, tr), Pass, "no source files")
-	expect(t, testsTouched(Input{Changed: []string{"pkg/a.go", "pkg/a_test.go"}}, tr), Pass, "1 source and 1 test")
+	expect(t, testsTouched(Input{Changed: []string{"pkg/a.go", "pkg/a_test.go"}}, tr), Pass, "1 source file and 1 test file changed")
+	expect(t, testsTouched(Input{Changed: []string{"pkg/a.go", "pkg/b.go", "pkg/a_test.go"}}, tr), Pass, "2 source files and 1 test file changed")
 	expect(t, testsTouched(Input{Changed: []string{"src/a.ts", "src/a.spec.ts"}}, tr), Pass, "")
 	expect(t, testsTouched(Input{Changed: []string{"lib/x.py", "tests/test_x.py"}}, tr), Pass, "")
 	expect(t, testsTouched(Input{Changed: []string{"pkg/a.go"}}, tr), Manual, "no test files")
