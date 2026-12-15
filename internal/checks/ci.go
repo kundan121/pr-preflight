@@ -1,0 +1,80 @@
+package checks
+
+import (
+	"fmt"
+	"strings"
+)
+
+func ciCommands(in Input) Result {
+	const name = "ci-commands"
+	p := in.CI
+	if p == nil || len(p.Jobs) == 0 {
+		return skip(name, "no CI job runs lint or test commands on pull requests")
+	}
+	run, skipped := p.Counts()
+	var jobs []string
+	for _, j := range p.Jobs {
+		jobs = append(jobs, j.Label())
+	}
+	if !in.CIRan {
+		var d []string
+		for _, j := range p.Jobs {
+			for _, s := range j.Steps {
+				if len(d) == maxManualItems {
+					break
+				}
+				if s.Skip == "" {
+					d = append(d, fmt.Sprintf("%s: %s", j.Label(), s.Code()))
+				}
+			}
+		}
+		if run > len(d) {
+			d = append(d, fmt.Sprintf("... %d in all (run `pr-preflight ci` to see the plan)", run))
+		}
+		s := fmt.Sprintf("CI runs %d commands on PRs (%s); run them, or rerun with --run to run them in Docker", run, strings.Join(jobs, ", "))
+		if skipped > 0 {
+			s += fmt.Sprintf(" (%d more can't run locally)", skipped)
+		}
+		return Result{Check: name, Status: Manual, Summary: s, Details: d}
+	}
+	var failed []string
+	passed, notRun := 0, 0
+	for _, jo := range in.CIResults {
+		for _, o := range jo.Steps {
+			switch {
+			case o.Failed():
+				why := fmt.Sprintf("exit %d", o.Exit)
+				if o.Why != "" {
+					why = o.Why
+				}
+				line := fmt.Sprintf("%s: %s %s", jo.Job.Label(), o.Step.Code(), why)
+				if o.Log != "" {
+					line += " (log: " + o.Log + ")"
+				}
+				failed = append(failed, line)
+			case o.Ran && o.Exit == 0:
+				passed++
+			default:
+				notRun++
+			}
+		}
+	}
+	var d []string
+	if in.TestingFile != "" {
+		d = append(d, "Draft Testing section: "+in.TestingFile)
+	}
+	switch {
+	case len(failed) > 0:
+		failed = append(failed, "The commands ran as root in the container; on GitHub they run as a non-root user. A test that expects a permission error can fail here only.")
+		return Result{Check: name, Status: Fail,
+			Summary: fmt.Sprintf("%d of %d CI commands failed in Docker", len(failed)-1, len(failed)-1+passed),
+			Details: append(failed, d...)}
+	case passed == 0:
+		return Result{Check: name, Status: Manual, Summary: "none of the CI commands could run locally", Details: d}
+	}
+	s := fmt.Sprintf("all %d CI commands that could run passed in Docker", passed)
+	if notRun > 0 {
+		s += fmt.Sprintf("; %d not run (see the Testing draft)", notRun)
+	}
+	return Result{Check: name, Status: Pass, Summary: s, Details: d}
+}

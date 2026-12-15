@@ -72,6 +72,15 @@ func (r Repo) DefaultBranch() string {
 	return strings.TrimPrefix(strings.TrimSpace(out), "origin/")
 }
 
+// GitDir returns the absolute path of the .git directory.
+func (r Repo) GitDir() (string, error) {
+	out, err := r.git("rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}
+
 // ErrNoBase means none of the candidate refs for the base branch exist.
 var ErrNoBase = errors.New("base branch not found")
 

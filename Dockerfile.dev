@@ -1,5 +1,9 @@
-# Development image: Go toolchain, git (for fixture repos in tests) and golangci-lint.
+# Development image: Go toolchain, git (for fixture repos in tests), golangci-lint
+# and the docker CLI (only used when the host's Docker socket is mounted, for
+# check --run demos and the PRP_DOCKER_TEST test).
 FROM golang:1.23-bookworm
+
+COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
 
 ARG GOLANGCI_LINT_VERSION=v1.64.8
 RUN curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh \

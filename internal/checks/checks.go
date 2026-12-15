@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/kundan121/pr-preflight/internal/ci"
 	"github.com/kundan121/pr-preflight/internal/github"
 	"github.com/kundan121/pr-preflight/internal/gitrepo"
 	"github.com/kundan121/pr-preflight/internal/rules"
@@ -58,6 +59,11 @@ type Input struct {
 	IssueInfo  *github.Issue
 	IssueErr   error
 	User       string
+
+	CI          *ci.Plan        // nil if not planned
+	CIRan       bool            // --run was given
+	CIResults   []ci.JobOutcome // with --run
+	TestingFile string          // where the Testing draft was written
 }
 
 // Run runs every check in a fixed order.
@@ -76,6 +82,7 @@ func Run(in Input) []Result {
 		aiDisclosure(in, by[rules.AIDisclosure]),
 		linkedIssue(in, by[rules.LinkedIssue]),
 		assignment(in, by[rules.Assignment]),
+		ciCommands(in),
 	}
 	results = append(results, manualOnly(by)...)
 	return results
