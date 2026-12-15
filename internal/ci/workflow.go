@@ -36,11 +36,14 @@ type job struct {
 	Defaults  defaults
 	Matrix    *yaml.Node
 	Container string // image, unexpanded
+	Services  []string
+	Timeout   string // timeout-minutes, unexpanded
 	Steps     []step
 }
 
 type step struct {
 	Name, ID, If, Uses, Run, Shell, Dir string
+	ContinueOnError, Timeout            string // unexpanded
 	Line                                int
 	With, Env                           map[string]string
 }
@@ -125,6 +128,12 @@ func parseJob(key, n *yaml.Node) job {
 					j.Container = scalar(c[1])
 				}
 			}
+		case "services":
+			for _, sv := range pairs(v) {
+				j.Services = append(j.Services, sv[0].Value)
+			}
+		case "timeout-minutes":
+			j.Timeout = scalar(v)
 		case "steps":
 			for _, sn := range v.Content {
 				j.Steps = append(j.Steps, parseStep(sn))
@@ -153,6 +162,10 @@ func parseStep(n *yaml.Node) step {
 			s.Shell = scalar(v)
 		case "working-directory":
 			s.Dir = scalar(v)
+		case "continue-on-error":
+			s.ContinueOnError = scalar(v)
+		case "timeout-minutes":
+			s.Timeout = scalar(v)
 		case "with":
 			s.With = scalarMap(v)
 		case "env":

@@ -131,6 +131,97 @@ func TestRunCarriesOnAfterMissingCommand(t *testing.T) {
 	}
 }
 
+// scriptedDocker answers each script with a fixed exit code and output.
+type scriptedDocker struct {
+	fakeDocker
+	answers map[string]struct {
+		code int
+		out  string
+	}
+	ran []string
+}
+
+func (s *scriptedDocker) Exec(_ context.Context, _, _ string, _ []string, script string, out io.Writer) (int, error) {
+	if script == prelude {
+		return 0, nil
+	}
+	s.ran = append(s.ran, script)
+	a := s.answers[script]
+	fmt.Fprint(out, a.out)
+	return a.code, nil
+}
+
+func scripted(answers map[string]struct {
+	code int
+	out  string
+}) *scriptedDocker {
+	return &scriptedDocker{answers: answers}
+}
+
+func oneJob(services []string, steps ...Step) *Plan {
+	return &Plan{Jobs: []Job{{Workflow: "ci.yml", ID: "t", Image: "img", Services: services, Steps: steps}}}
+}
+
+func TestRunEnvironmentDoubts(t *testing.T) {
+	type a = struct {
+		code int
+		out  string
+	}
+	// After a missing command, a later failure may be caused by it.
+	d := scripted(map[string]a{"pnpm install": {127, "sh: 1: pnpm: not found\n"}, "pnpm test": {127, "sh: 1: pnpm: not found\n"}, "npm test": {1, "Cannot find module x\n"}})
+	res := Run(context.Background(), d, oneJob(nil, Step{Run: "pnpm install"}, Step{Run: "npm test"}, Step{Run: "echo after"}), RunOptions{})
+	st := res[0].Steps
+	if st[0].Missing != "pnpm" || st[1].Failed() || !st[1].Shaky() || st[1].Doubt != "may be caused by `pnpm` missing from the image earlier in the job" {
+		t.Errorf("after missing: %+v / %+v", st[0], st[1])
+	}
+	if st[2].Ran {
+		t.Errorf("job should stop at the doubtful failure: %+v", st[2])
+	}
+
+	// A missing repo script is a real failure.
+	d = scripted(map[string]a{"./scripts/check.sh": {127, "sh: 1: ./scripts/check.sh: not found\n"}})
+	res = Run(context.Background(), d, oneJob(nil, Step{Run: "./scripts/check.sh"}), RunOptions{})
+	if o := res[0].Steps[0]; !o.Failed() || o.Missing != "" {
+		t.Errorf("missing repo script: %+v", o)
+	}
+
+	// Jobs with services: failures are doubtful.
+	d = scripted(map[string]a{"go test ./...": {1, "dial tcp 127.0.0.1:5432: connection refused\n"}})
+	res = Run(context.Background(), d, oneJob([]string{"postgres"}, Step{Run: "go test ./..."}), RunOptions{})
+	if o := res[0].Steps[0]; o.Failed() || o.Doubt != "the job uses services (postgres) that weren't started" {
+		t.Errorf("services: %+v", o)
+	}
+
+	// continue-on-error: the job carries on and the failure isn't counted.
+	d = scripted(map[string]a{"make flaky": {2, "boom\n"}})
+	res = Run(context.Background(), d, oneJob(nil, Step{Run: "make flaky", AllowFail: true}, Step{Run: "make test"}), RunOptions{})
+	st = res[0].Steps
+	if !st[0].Allowed || st[0].Failed() || !st[0].Shaky() || !st[1].Ran {
+		t.Errorf("continue-on-error: %+v / %+v", st[0], st[1])
+	}
+
+	// docker exec errors and kills.
+	d = scripted(map[string]a{"a": {137, ""}, "b": {125, ""}})
+	res = Run(context.Background(), d, &Plan{Jobs: []Job{
+		{Workflow: "ci.yml", ID: "x", Steps: []Step{{Run: "a"}}},
+		{Workflow: "ci.yml", ID: "y", Steps: []Step{{Run: "b"}}},
+	}}, RunOptions{})
+	if o := res[0].Steps[0]; o.Failed() || !strings.Contains(o.Doubt, "exit 137") {
+		t.Errorf("137: %+v", o)
+	}
+	if o := res[1].Steps[0]; o.Failed() || !strings.Contains(o.Doubt, "exit 125") {
+		t.Errorf("125: %+v", o)
+	}
+}
+
+func TestRunStepTimeoutFromWorkflow(t *testing.T) {
+	d := &fakeDocker{hang: "sleep"}
+	res := Run(context.Background(), d, oneJob(nil, Step{Run: "sleep", Timeout: 30 * time.Millisecond}), RunOptions{Timeout: time.Hour})
+	if o := res[0].Steps[0]; o.Doubt != "timed out after 30ms" {
+		t.Errorf("step timeout: %+v", o)
+	}
+}
+
 func TestRunStartFailure(t *testing.T) {
 	d := &fakeDocker{startErr: errors.New("pull access denied\nmore")}
 	res := Run(context.Background(), d, plan(), RunOptions{})
@@ -148,7 +239,7 @@ func TestRunTimeout(t *testing.T) {
 	d := &fakeDocker{hang: "go vet ./..."}
 	res := Run(context.Background(), d, plan(), RunOptions{Timeout: 50 * time.Millisecond})
 	o := res[0].Steps[0]
-	if !o.Failed() || o.Why != "timed out after 50ms" {
+	if o.Failed() || !o.Shaky() || o.Doubt != "timed out after 50ms" {
 		t.Errorf("timeout outcome = %+v", o)
 	}
 	if d.calls[len(d.calls)-1] != "stop c1" {
@@ -163,6 +254,8 @@ func TestMissingCommand(t *testing.T) {
 		"sh: make: not found":                                                 "make",
 		"open config.json: file not found here":                               "",
 		"--- FAIL: TestX\nFAIL":                                               "",
+		"sh: 1: ./scripts/check.sh: not found":                                "",
+		`exec: "./bin/tool": executable file not found in $PATH`:              "",
 		`NativeBuildFailed: Executable not found in $PATH: "cc"`:              "cc",
 		`exec: "gcc": executable file not found in $PATH`:                     "gcc",
 		"Error: spawn git ENOENT":                                             "git",

@@ -71,13 +71,18 @@ and similar version files. With no setup action it falls back to
 
 `check --run` runs those steps, one fresh container per job:
 
-- The container gets a **copy** of your clone (`docker cp`). Nothing is
-  mounted, so the commands can't change your checkout. It is started with
+- The container gets a **copy of your last commit**: pr-preflight makes a
+  local clone of `HEAD` in a temp directory and `docker cp`s that. Uncommitted
+  edits, untracked files and your local `node_modules`/build output are left
+  out, and it warns you if the tree is dirty. Nothing is mounted, so the
+  commands can't change your checkout. It is started with
   `--rm` and `no-new-privileges`, and stopped when the job ends.
 - The network is on, because most test suites download dependencies. Use
   `--offline` to run with `--network none`.
-- Each step has a timeout (`--timeout`, default 10m). A job stops at its first
-  failing step, like on GitHub. Use `--job` to run only some jobs.
+- Each step has a timeout: the workflow's `timeout-minutes` if it sets one,
+  else `--timeout` (default 10m). A job stops at its first failing step, like
+  on GitHub, except for `continue-on-error` steps. Use `--job` to run only some
+  jobs.
 - Logs go to `.git/pr-preflight/logs/`. The Testing draft goes to
   `.git/pr-preflight/testing.md` (or `--testing FILE`).
 
@@ -91,7 +96,15 @@ runs on GitHub (`golangci-lint-action`, `bake-action`...), a step that needs
 Docker or the GitHub API, an expression like `${{ secrets.X }}`, a job that runs
 on macOS or Windows, or a step that started but hit a command missing from the
 image. A command missing from the image isn't counted as a failure, and the
-job carries on with its next step (noted in the draft).
+job carries on with its next step (noted in the draft). Only bare command
+names count as missing: a missing `./scripts/x.sh` is a file in the repo, so
+that's a real failure.
+
+Failures are ❌ only when they point at the change. These are ⚠️ instead, with
+the reason: a failure later in a job where a command was missing from the
+image, a failure in a job that uses `services:` (they aren't started), a
+`continue-on-error` step, a timeout, and `docker exec` errors (exit 125, or 137
+when the process is killed).
 
 Known gaps: steps run as root in the container, while GitHub runs them as a
 non-root user, so tests that expect a permission error can fail locally (three

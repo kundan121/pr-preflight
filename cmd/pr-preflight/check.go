@@ -171,9 +171,28 @@ func runCIJobs(in *checks.Input, repo gitrepo.Repo, timeout time.Duration, offli
 	if gd, err := repo.GitDir(); err == nil {
 		outDir = filepath.Join(gd, "pr-preflight")
 	}
+	// Run on a clean clone of HEAD, not the working tree: local edits,
+	// untracked files and host build output (node_modules built for another
+	// OS) would make the Testing draft describe something other than the PR.
+	tmp, err := os.MkdirTemp("", "pr-preflight-")
+	if err != nil {
+		fmt.Fprintf(stderr, "pr-preflight check: %v\n", err)
+		return exitError
+	}
+	defer os.RemoveAll(tmp)
+	snap := filepath.Join(tmp, "repo")
+	sha, err := repo.Snapshot(snap)
+	if err != nil {
+		fmt.Fprintf(stderr, "pr-preflight check: --run needs a commit to run on: %v\n", err)
+		return exitError
+	}
+	in.CICommit, in.CIDirty = sha[:12], repo.Dirty()
+	if in.CIDirty {
+		fmt.Fprintf(stderr, "pr-preflight: the working tree has uncommitted changes; running on commit %s without them\n", in.CICommit)
+	}
 	in.CIRan = true
 	in.CIResults = ci.Run(ctx, d, in.CI, ci.RunOptions{
-		RepoDir: in.RepoDir, LogDir: filepath.Join(outDir, "logs"), Timeout: timeout, Progress: stderr,
+		RepoDir: snap, LogDir: filepath.Join(outDir, "logs"), Timeout: timeout, Progress: stderr,
 	})
 	if testingFile == "" {
 		testingFile = filepath.Join(outDir, "testing.md")
@@ -188,7 +207,7 @@ func runCIJobs(in *checks.Input, repo gitrepo.Repo, timeout time.Duration, offli
 		return exitError
 	}
 	defer f.Close()
-	if err := report.TestingMarkdown(f, version, in.CIResults, in.CI.Skipped); err != nil {
+	if err := report.TestingMarkdown(f, report.TestingMeta{Version: version, Commit: in.CICommit, Dirty: in.CIDirty}, in.CIResults, in.CI.Skipped); err != nil {
 		fmt.Fprintf(stderr, "pr-preflight check: %v\n", err)
 		return exitError
 	}

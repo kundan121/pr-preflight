@@ -86,10 +86,20 @@ func dur(d time.Duration) string {
 // RootNote explains the main way a local run differs from GitHub's.
 const RootNote = "Commands ran as root inside the container. GitHub runs them as a non-root user, so a test that expects a permission error can fail here and pass there."
 
+// DirtyNote says the run didn't include uncommitted changes.
+const DirtyNote = "The working tree had uncommitted or untracked changes. They weren't included: the run used the commit above."
+
+// TestingMeta describes what was run.
+type TestingMeta struct {
+	Version string
+	Commit  string // the commit that was copied into the containers
+	Dirty   bool   // the working tree had changes that weren't included
+}
+
 // TestingMarkdown writes a draft "Testing" section for a PR description. It
 // lists only what actually ran, with real exit codes, and then what didn't
 // run and why.
-func TestingMarkdown(out io.Writer, version string, results []ci.JobOutcome, skippedJobs []ci.Skipped) error {
+func TestingMarkdown(out io.Writer, meta TestingMeta, results []ci.JobOutcome, skippedJobs []ci.Skipped) error {
 	w := bufio.NewWriter(out)
 	fmt.Fprintln(w, "## Testing")
 	fmt.Fprintln(w)
@@ -119,11 +129,16 @@ func TestingMarkdown(out io.Writer, version string, results []ci.JobOutcome, ski
 				continue
 			}
 			mark, res := "✅", fmt.Sprintf("exit %d", o.Exit)
-			if o.Exit != 0 {
+			switch {
+			case o.Failed():
 				mark = "❌"
-			}
-			if o.Why != "" {
-				res = o.Why
+			case o.Shaky():
+				mark = "⚠️"
+				if o.Exit >= 0 {
+					res += ", not counted as a failure: " + o.Reason()
+				} else {
+					res = o.Reason()
+				}
 			}
 			line := fmt.Sprintf("- %s %s (%s, `%s`): %s, %s", mark, s.Code(), j.Label(), j.Image, res, dur(o.Duration))
 			if o.Exit != 0 && len(o.Tail) > 0 {
@@ -142,7 +157,11 @@ func TestingMarkdown(out io.Writer, version string, results []ci.JobOutcome, ski
 	if len(ran) == 0 {
 		fmt.Fprintln(w, "Nothing from the repo's CI could be run locally.")
 	} else {
-		fmt.Fprintf(w, "Ran the PR checks from the repo's CI workflows locally in Docker (pr-preflight %s):\n\n", version)
+		on := ""
+		if meta.Commit != "" {
+			on = " on commit " + meta.Commit
+		}
+		fmt.Fprintf(w, "Ran the PR checks from the repo's CI workflows locally in Docker%s (pr-preflight %s):\n\n", on, meta.Version)
 		fmt.Fprintln(w, strings.Join(ran, "\n"))
 	}
 	if len(notRun) > 0 {
@@ -152,6 +171,9 @@ func TestingMarkdown(out io.Writer, version string, results []ci.JobOutcome, ski
 	}
 	if len(ran) > 0 {
 		notes = append(notes, RootNote)
+		if meta.Dirty {
+			notes = append(notes, DirtyNote)
+		}
 	}
 	if len(notes) > 0 {
 		fmt.Fprintln(w, "\nNotes:")

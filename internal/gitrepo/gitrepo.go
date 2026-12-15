@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -70,6 +71,43 @@ func (r Repo) DefaultBranch() string {
 		return ""
 	}
 	return strings.TrimPrefix(strings.TrimSpace(out), "origin/")
+}
+
+// Head returns the full SHA of HEAD.
+func (r Repo) Head() (string, error) {
+	out, err := r.git("rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}
+
+// Dirty reports whether the work tree has uncommitted changes or untracked
+// files (ignored files don't count).
+func (r Repo) Dirty() bool {
+	out, err := r.git("status", "--porcelain")
+	return err == nil && strings.TrimSpace(out) != ""
+}
+
+// Snapshot clones the repo into dest (which must not exist yet) and checks
+// out HEAD's commit, so dest holds exactly what is committed: no local
+// edits, untracked files or build output. It returns the commit SHA.
+func (r Repo) Snapshot(dest string) (string, error) {
+	sha, err := r.Head()
+	if err != nil {
+		return "", err
+	}
+	src, err := filepath.Abs(r.Dir)
+	if err != nil {
+		return "", err
+	}
+	if _, err := r.git("clone", "--quiet", "--no-checkout", src, dest); err != nil {
+		return "", err
+	}
+	if _, err := (Repo{Dir: dest}).git("-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", sha); err != nil {
+		return "", err
+	}
+	return sha, nil
 }
 
 // GitDir returns the absolute path of the .git directory.

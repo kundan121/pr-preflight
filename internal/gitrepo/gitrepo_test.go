@@ -2,6 +2,8 @@ package gitrepo
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -75,6 +77,37 @@ func TestRepo(t *testing.T) {
 	testgit.Git(t, dir, "remote", "add", "upstream", "https://github.com/acme/widget.git")
 	if got := r.GitHubSlug(); got != "acme/widget" {
 		t.Errorf("GitHubSlug = %q, want acme/widget", got)
+	}
+}
+
+func TestSnapshotAndDirty(t *testing.T) {
+	dir := testgit.Clone(t, "main", map[string]string{"README.md": "hi\n"})
+	testgit.Commit(t, dir, "add a", map[string]string{"a.txt": "committed\n"})
+	r := Repo{Dir: dir}
+	if r.Dirty() {
+		t.Error("clean tree reported dirty")
+	}
+	testgit.Write(t, dir, map[string]string{"a.txt": "edited\n", "untracked.txt": "x\n"})
+	if !r.Dirty() {
+		t.Error("dirty tree reported clean")
+	}
+	head, _ := r.Head()
+	dest := filepath.Join(t.TempDir(), "snap")
+	sha, err := r.Snapshot(dest)
+	if err != nil || sha != head {
+		t.Fatalf("Snapshot = %q, %v (head %q)", sha, err, head)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dest, "a.txt")); string(b) != "committed\n" {
+		t.Errorf("snapshot has %q, want the committed content", b)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "untracked.txt")); !os.IsNotExist(err) {
+		t.Errorf("untracked file copied: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, ".git")); err != nil {
+		t.Errorf("snapshot has no .git: %v", err)
+	}
+	if _, err := (Repo{Dir: t.TempDir()}).Snapshot(filepath.Join(t.TempDir(), "x")); err == nil {
+		t.Error("snapshot of a non-repo should fail")
 	}
 }
 

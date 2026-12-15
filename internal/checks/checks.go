@@ -64,6 +64,8 @@ type Input struct {
 	CIRan       bool            // --run was given
 	CIResults   []ci.JobOutcome // with --run
 	TestingFile string          // where the Testing draft was written
+	CICommit    string          // commit the run used
+	CIDirty     bool            // the working tree had changes the run left out
 }
 
 // Run runs every check in a fixed order.

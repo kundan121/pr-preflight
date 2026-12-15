@@ -70,11 +70,11 @@ func TestTestingMarkdown(t *testing.T) {
 	}}}
 	skipped := []ci.Skipped{{Workflow: ".github/workflows/ci.yml", Job: "windows", Line: 30, Why: "runs on windows-latest"}}
 	var b bytes.Buffer
-	if err := TestingMarkdown(&b, "v0.1.0", res, skipped); err != nil {
+	if err := TestingMarkdown(&b, TestingMeta{Version: "v0.1.0", Commit: "abc123def456"}, res, skipped); err != nil {
 		t.Fatal(err)
 	}
 	want := "## Testing\n\n" +
-		"Ran the PR checks from the repo's CI workflows locally in Docker (pr-preflight v0.1.0):\n\n" +
+		"Ran the PR checks from the repo's CI workflows locally in Docker on commit abc123def456 (pr-preflight v0.1.0):\n\n" +
 		"- ✅ `go vet ./...` (ci.yml / test, `golang:1.23`): exit 0, 3s\n" +
 		"- ❌ `go test ./...` (+1 lines) (ci.yml / test, `golang:1.23`): exit 1, 1m2s\n\n" +
 		"  ```\n  --- FAIL: TestX\n  FAIL\n  ```\n\n" +
@@ -90,7 +90,7 @@ func TestTestingMarkdown(t *testing.T) {
 
 	b.Reset()
 	miss := []ci.JobOutcome{{Job: job, Steps: []ci.Outcome{{Step: ci.Step{Run: "make e2e", Line: 20, Notes: []string{"env PR_BODY not set (it uses ${{ github.event.pull_request.body }})"}}, Ran: true, Exit: 2, Missing: "docker"}}}}
-	if err := TestingMarkdown(&b, "dev", miss, nil); err != nil {
+	if err := TestingMarkdown(&b, TestingMeta{Version: "dev"}, miss, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, w := range []string{
@@ -103,8 +103,34 @@ func TestTestingMarkdown(t *testing.T) {
 		}
 	}
 
+	// Failures that may be the environment's are ⚠️, with the reason; a
+	// dirty tree is noted.
 	b.Reset()
-	if err := TestingMarkdown(&b, "dev", nil, nil); err != nil {
+	shaky := []ci.JobOutcome{{Job: job, Steps: []ci.Outcome{
+		{Step: ci.Step{Run: "go test ./db/...", Line: 30}, Ran: true, Exit: 1, Doubt: "the job uses services (pg) that weren't started", Tail: []string{"dial tcp: connection refused"}},
+		{Step: ci.Step{Run: "make slow", Line: 31}, Ran: true, Exit: -1, Doubt: "timed out after 10m0s"},
+		{Step: ci.Step{Run: "make flaky", Line: 32}, Ran: true, Exit: 2, Allowed: true},
+	}}}
+	if err := TestingMarkdown(&b, TestingMeta{Version: "dev", Commit: "abc", Dirty: true}, shaky, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{
+		"- ⚠️ `go test ./db/...` (ci.yml / test, `golang:1.23`): exit 1, not counted as a failure: the job uses services (pg) that weren't started, <1s",
+		"  dial tcp: connection refused",
+		"- ⚠️ `make slow` (ci.yml / test, `golang:1.23`): timed out after 10m0s, <1s",
+		"- ⚠️ `make flaky` (ci.yml / test, `golang:1.23`): exit 2, not counted as a failure: the workflow allows this step to fail (continue-on-error), <1s",
+		"- " + DirtyNote,
+	} {
+		if !strings.Contains(b.String(), w) {
+			t.Errorf("missing %q in:\n%s", w, b.String())
+		}
+	}
+	if strings.Contains(b.String(), "❌") {
+		t.Errorf("no ❌ expected:\n%s", b.String())
+	}
+
+	b.Reset()
+	if err := TestingMarkdown(&b, TestingMeta{Version: "dev"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if b.String() != "## Testing\n\nNothing from the repo's CI could be run locally.\n" {

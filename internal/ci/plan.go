@@ -7,7 +7,9 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Step kinds.
@@ -35,6 +37,7 @@ type Job struct {
 	Line     int      `json:"line"`
 	Image    string   `json:"image"`
 	ImageWhy string   `json:"image_why"`
+	Services []string `json:"services,omitempty"` // service containers CI starts and we don't
 	Notes    []string `json:"notes,omitempty"`
 	Steps    []Step   `json:"steps"`
 }
@@ -55,6 +58,10 @@ type Step struct {
 	Env   []string `json:"env,omitempty"`
 	Skip  string   `json:"skip,omitempty"`
 	Notes []string `json:"notes,omitempty"`
+	// AllowFail is continue-on-error: a failure doesn't stop the job or
+	// fail the run on GitHub.
+	AllowFail bool          `json:"allow_fail,omitempty"`
+	Timeout   time.Duration `json:"timeout_ns,omitempty"` // from timeout-minutes
 }
 
 // Title is a one-line description of the step: the first line of the
@@ -169,7 +176,10 @@ func planWorkflow(p *Plan, root string, w *workflow, opt Options) {
 		}
 		sc := newScope(opt.Base)
 		sc.matrix = firstMatrix(j.Matrix)
-		out := Job{Workflow: w.Path, ID: j.ID, Name: j.Name, Line: j.Line}
+		out := Job{Workflow: w.Path, ID: j.ID, Name: j.Name, Line: j.Line, Services: j.Services}
+		if len(j.Services) > 0 {
+			out.Notes = append(out.Notes, "uses services ("+strings.Join(j.Services, ", ")+"); they aren't started, so failures here are marked as possibly environment-caused")
+		}
 
 		runsOn, unresolved := sc.expand(strings.Join(j.RunsOn, " "))
 		switch {
@@ -216,7 +226,14 @@ func planSteps(out *Job, root string, w *workflow, j job, sc scope) bool {
 	var steps []Step
 	last := -1
 	for _, s := range j.Steps {
-		st := Step{Name: s.Name, Line: s.Line}
+		st := Step{Name: s.Name, Line: s.Line, Timeout: minutes(firstNonEmpty(s.Timeout, j.Timeout), sc)}
+		if s.ContinueOnError != "" {
+			if v, known := sc.cond(s.ContinueOnError); known {
+				st.AllowFail = v
+			} else {
+				st.Notes = append(st.Notes, fmt.Sprintf("continue-on-error `%s` can't be checked locally; assumed false", s.ContinueOnError))
+			}
+		}
 		where := fmt.Sprintf("%s:%d", w.Path, s.Line)
 		if s.If != "" {
 			if v, known := sc.cond(s.If); known && !v {
@@ -296,6 +313,19 @@ func planSteps(out *Job, root string, w *workflow, j job, sc scope) bool {
 		out.Image, out.ImageWhy = fallbackImage, "no setup action found; generic image"
 	}
 	return true
+}
+
+// minutes reads a timeout-minutes value (0 if unset or not a number).
+func minutes(v string, sc scope) time.Duration {
+	v, unresolved := sc.expand(v)
+	if v == "" || unresolved != "" {
+		return 0
+	}
+	f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+	if err != nil || f <= 0 {
+		return 0
+	}
+	return time.Duration(f * float64(time.Minute))
 }
 
 func firstNonEmpty(ss ...string) string {

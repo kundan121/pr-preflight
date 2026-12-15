@@ -92,6 +92,7 @@ Note: matrix: only the first combination (shard=1).
 ## ci.yml / test-postgres
 
 Image `oven/bun:1.4.4`, from setup-bun bun-version 1.4.4 (.github/workflows/ci.yml:551).
+Note: uses services (postgres); they aren't started, so failures here are marked as possibly environment-caused.
 
 1. test: `echo "Backend files unchanged; required PostgreSQL context satisfied."` (ci.yml:541)
    - condition `needs.changes.outputs.backend != 'true'` can't be checked locally; assumed true
@@ -111,6 +112,7 @@ Note: job condition `needs.changes.outputs.migrations == 'true' || needs.changes
 ## ci.yml / migration-check-postgres
 
 Image `buildpack-deps:bookworm`, from no setup action found; generic image.
+Note: uses services (postgres); they aren't started, so failures here are marked as possibly environment-caused.
 Note: job condition `needs.changes.outputs.migrations == 'true' || needs.changes.outputs.backend == 'true'` can't be checked locally; assumed true.
 
 1. not run (GitHub action; runs only on GitHub): `astral-sh/setup-uv` (ci.yml:628)

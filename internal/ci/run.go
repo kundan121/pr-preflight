@@ -37,20 +37,43 @@ type Outcome struct {
 	Log      string        `json:"log,omitempty"`
 	Why      string        `json:"why,omitempty"`     // why it didn't run, or what went wrong
 	Missing  string        `json:"missing,omitempty"` // a command the image doesn't have
+	Doubt    string        `json:"doubt,omitempty"`   // why a failure may be the environment's, not the change's
+	Allowed  bool          `json:"allowed,omitempty"` // failed, but the step has continue-on-error
 	Notes    []string      `json:"notes,omitempty"`
 }
 
-// Failed reports whether the step ran and failed for a reason other than a
-// command missing from the image (which says nothing about the change).
-func (o Outcome) Failed() bool { return o.Ran && o.Exit != 0 && o.Missing == "" }
+// Failed reports whether the step ran and failed in a way that points at the
+// change: not a command missing from the image, not something the local
+// environment likely caused, and not a step CI allows to fail.
+func (o Outcome) Failed() bool {
+	return o.Ran && o.Exit != 0 && o.Missing == "" && o.Doubt == "" && !o.Allowed
+}
+
+// Shaky reports a failure that doesn't count as Failed: it may come from the
+// environment, or CI allows it.
+func (o Outcome) Shaky() bool {
+	return o.Ran && o.Exit != 0 && o.Missing == "" && !o.Failed()
+}
+
+// Reason says why a Shaky outcome isn't counted as a failure.
+func (o Outcome) Reason() string {
+	if o.Doubt != "" {
+		return o.Doubt
+	}
+	if o.Allowed {
+		return "the workflow allows this step to fail (continue-on-error)"
+	}
+	return ""
+}
 
 // notFoundRes match "command not found" messages from shells, Go's os/exec
-// and Bun/Node.
+// and Bun/Node. Only bare command names count: a missing "./scripts/x.sh"
+// is a file in the repo, and a change that removes it really breaks CI.
 var notFoundRes = []*regexp.Regexp{
-	regexp.MustCompile(`(?:^|: )([\w./+-]+): (?:command )?not found\s*$`),
-	regexp.MustCompile(`exec: "([\w./+-]+)": executable file not found in \$PATH`),
-	regexp.MustCompile(`[Ee]xecutable not found in \$PATH: "([\w./+-]+)"`),
-	regexp.MustCompile(`spawn ([\w./+-]+) ENOENT`),
+	regexp.MustCompile(`(?:^|: )([\w.+-]+): (?:command )?not found\s*$`),
+	regexp.MustCompile(`exec: "([\w.+-]+)": executable file not found in \$PATH`),
+	regexp.MustCompile(`[Ee]xecutable not found in \$PATH: "([\w.+-]+)"`),
+	regexp.MustCompile(`spawn ([\w.+-]+) ENOENT`),
 }
 
 // missingCommand finds a "not found" message for a command near the end of
@@ -99,7 +122,8 @@ command -v sudo >/dev/null 2>&1 || { printf '#!/bin/sh\nexec "$@"\n' > /usr/loca
 true`
 
 // Run runs the plan's jobs, one fresh container per job. A job stops at its
-// first failing step, as on GitHub.
+// first failing step, as on GitHub, except after a command missing from the
+// image or a continue-on-error step.
 func Run(ctx context.Context, d Docker, p *Plan, opt RunOptions) []JobOutcome {
 	if opt.Timeout == 0 {
 		opt.Timeout = 10 * time.Minute
@@ -151,6 +175,7 @@ func Run(ctx context.Context, d Docker, p *Plan, opt RunOptions) []JobOutcome {
 			out = append(out, jo)
 			continue
 		}
+		missing := "" // first command found missing in this job
 		for si, s := range j.Steps {
 			if s.Skip != "" {
 				jo.Steps = append(jo.Steps, Outcome{Step: s, Why: s.Skip})
@@ -158,13 +183,31 @@ func Run(ctx context.Context, d Docker, p *Plan, opt RunOptions) []JobOutcome {
 			}
 			n++
 			o := runStep(ctx, d, id, s, opt, fmt.Sprintf("%02d-%02d-%s", ji+1, si+1, slug(j.ID+"-"+firstNonEmpty(s.Name, s.Title()))))
+			if o.Ran && o.Exit != 0 && o.Missing == "" && o.Doubt == "" {
+				switch {
+				case len(j.Services) > 0:
+					o.Doubt = "the job uses services (" + strings.Join(j.Services, ", ") + ") that weren't started"
+				case missing != "":
+					o.Doubt = "may be caused by `" + missing + "` missing from the image earlier in the job"
+				}
+			}
+			if o.Ran && o.Exit != 0 && s.AllowFail {
+				o.Allowed = true
+			}
 			fmt.Fprintf(progress, "pr-preflight: [%d/%d] %s: %s ... %s\n", n, total, j.Label(), s.Title(), status(o))
-			jo.Steps = append(jo.Steps, o)
-			if o.Missing != "" {
-				// A missing command left nothing half done in most cases,
-				// so carry on and say so rather than hide the rest.
+			switch {
+			case o.Missing != "":
+				// A missing command usually left nothing half done, so carry
+				// on and say so rather than hide the rest of the job.
+				if missing == "" {
+					missing = o.Missing
+				}
 				o.Notes = append(o.Notes, "`"+o.Missing+"` wasn't in the image; the job carried on with the next step")
-				jo.Steps[len(jo.Steps)-1] = o
+			case o.Allowed:
+				o.Notes = append(o.Notes, "failed, but the step has continue-on-error, so the job carried on (as on GitHub)")
+			}
+			jo.Steps = append(jo.Steps, o)
+			if o.Missing != "" || o.Allowed {
 				continue
 			}
 			if !o.Ran || o.Exit != 0 {
@@ -190,6 +233,8 @@ func status(o Outcome) string {
 		return "not run (" + o.Why + ")"
 	case o.Missing != "":
 		return fmt.Sprintf("exit %d (%s isn't in the image)", o.Exit, o.Missing)
+	case o.Shaky():
+		return fmt.Sprintf("exit %d (not counted: %s)", o.Exit, o.Reason())
 	case o.Why != "":
 		return o.Why
 	}
@@ -211,7 +256,11 @@ func runStep(ctx context.Context, d Docker, id string, s Step, opt RunOptions, l
 			}
 		}
 	}
-	sctx, cancel := context.WithTimeout(ctx, opt.Timeout)
+	limit := opt.Timeout
+	if s.Timeout > 0 {
+		limit = s.Timeout
+	}
+	sctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	start := time.Now()
 	env := append(append([]string{}, baseEnv...), s.Env...)
@@ -220,12 +269,19 @@ func runStep(ctx context.Context, d Docker, id string, s Step, opt RunOptions, l
 	o.Tail = tail.lines()
 	switch {
 	case errors.Is(sctx.Err(), context.DeadlineExceeded):
-		o.Ran, o.Exit, o.Why = true, -1, fmt.Sprintf("timed out after %s", opt.Timeout)
+		// Says more about the machine than the change.
+		o.Ran, o.Exit, o.Doubt = true, -1, fmt.Sprintf("timed out after %s", limit)
 	case err != nil:
 		o.Why = "couldn't run: " + oneLine(err.Error())
 	default:
 		o.Ran, o.Exit = true, code
-		if code != 0 {
+		switch code {
+		case 0:
+		case 125:
+			o.Doubt = "docker exec itself failed (exit 125)"
+		case 137:
+			o.Doubt = "the process was killed (exit 137, often out of memory)"
+		default:
 			o.Missing = missingCommand(o.Tail)
 		}
 	}

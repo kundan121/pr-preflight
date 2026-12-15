@@ -29,6 +29,8 @@ jobs:
 
 // fakeRunner stands in for the docker CLI.
 type fakeRunner struct {
+	copied      string // dir given to CopyIn
+	copiedFiles []string
 	unavailable bool
 	fail        string // script that exits 1
 	scripts     []string
@@ -41,8 +43,15 @@ func (f *fakeRunner) Available(context.Context) error {
 	return nil
 }
 func (f *fakeRunner) Start(context.Context, string) (string, error) { return "c", nil }
-func (f *fakeRunner) CopyIn(context.Context, string, string) error  { return nil }
-func (f *fakeRunner) Stop(string)                                   {}
+func (f *fakeRunner) CopyIn(_ context.Context, _ string, dir string) error {
+	f.copied = dir
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		f.copiedFiles = append(f.copiedFiles, e.Name())
+	}
+	return nil
+}
+func (f *fakeRunner) Stop(string) {}
 func (f *fakeRunner) Exec(_ context.Context, _, _ string, _ []string, script string, out io.Writer) (int, error) {
 	if strings.HasPrefix(script, "mkdir -p /tmp/prp") {
 		return 0, nil
@@ -142,6 +151,30 @@ func TestCheckRun(t *testing.T) {
 	}
 	if strings.Join(f2.scripts, "|") != "npm ci|npm run lint" {
 		t.Errorf("scripts after failure = %v", f2.scripts)
+	}
+}
+
+func TestCheckRunUsesCommit(t *testing.T) {
+	f := &fakeRunner{}
+	useFake(t, f)
+	dir := ciRepo(t)
+	testgit.Write(t, dir, map[string]string{"scratch.txt": "not committed\n"})
+	code, out, errOut := runCLI(t, "check", "--run", dir)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+	if f.copied == dir || strings.Contains(strings.Join(f.copiedFiles, " "), "scratch.txt") || !strings.Contains(strings.Join(f.copiedFiles, " "), "index.js") {
+		t.Errorf("copied %s: %v", f.copied, f.copiedFiles)
+	}
+	if !strings.Contains(errOut, "the working tree has uncommitted changes; running on commit") || !strings.Contains(out, "the run used the last commit") {
+		t.Errorf("dirty tree not reported:\n%s\n%s", errOut, out)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, ".git", "pr-preflight", "testing.md"))
+	if !strings.Contains(string(data), "locally in Docker on commit ") || !strings.Contains(string(data), "weren't included") {
+		t.Errorf("testing.md:\n%s", data)
+	}
+	if _, err := os.Stat(f.copied); !os.IsNotExist(err) {
+		t.Errorf("snapshot dir left behind: %v", err)
 	}
 }
 

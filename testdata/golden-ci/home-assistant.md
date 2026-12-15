@@ -217,6 +217,7 @@ Note: job condition `needs.info.outputs.lint_only != 'true'
 ## ci.yaml / pytest-mariadb
 
 Image `buildpack-deps:bookworm`, from no setup action found; generic image.
+Note: uses services (mariadb); they aren't started, so failures here are marked as possibly environment-caused.
 Note: job condition `needs.info.outputs.lint_only != 'true'
 && needs.info.outputs.mariadb_groups != '[]'` can't be checked locally; assumed true.
 
@@ -236,6 +237,7 @@ Note: job condition `needs.info.outputs.lint_only != 'true'
 ## ci.yaml / pytest-postgres
 
 Image `buildpack-deps:bookworm`, from no setup action found; generic image.
+Note: uses services (postgres); they aren't started, so failures here are marked as possibly environment-caused.
 Note: job condition `needs.info.outputs.lint_only != 'true'
 && needs.info.outputs.postgresql_groups != '[]'` can't be checked locally; assumed true.
 

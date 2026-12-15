@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func writeRepo(t *testing.T, files map[string]string) string {
@@ -159,6 +160,45 @@ func TestLoadPlan(t *testing.T) {
 	p.Filter("BOX")
 	if len(p.Jobs) != 1 || p.Jobs[0].ID != "boxed" {
 		t.Errorf("filter = %+v", p.Jobs)
+	}
+}
+
+func TestServicesContinueOnErrorTimeout(t *testing.T) {
+	root := writeRepo(t, map[string]string{".github/workflows/ci.yml": `on: pull_request
+jobs:
+  db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+      redis:
+        image: redis
+    steps:
+      - run: make lint
+        continue-on-error: true
+      - run: make test
+        timeout-minutes: 1.5
+      - run: go test ./...
+        continue-on-error: ${{ matrix.experimental }}
+`})
+	p, err := Load(root, Options{})
+	if err != nil || len(p.Jobs) != 1 {
+		t.Fatalf("Load = %+v, %v", p, err)
+	}
+	j := p.Jobs[0]
+	if strings.Join(j.Services, ",") != "postgres,redis" || !strings.Contains(strings.Join(j.Notes, " "), "uses services (postgres, redis); they aren't started") {
+		t.Errorf("services = %v, notes %v", j.Services, j.Notes)
+	}
+	st := j.Steps
+	if !st[0].AllowFail || st[1].AllowFail || st[2].AllowFail {
+		t.Errorf("allow fail = %v %v %v", st[0].AllowFail, st[1].AllowFail, st[2].AllowFail)
+	}
+	if len(st[2].Notes) != 1 || !strings.Contains(st[2].Notes[0], "continue-on-error `${{ matrix.experimental }}` can't be checked locally") {
+		t.Errorf("notes = %v", st[2].Notes)
+	}
+	if st[0].Timeout != 20*time.Minute || st[1].Timeout != 90*time.Second {
+		t.Errorf("timeouts = %v %v", st[0].Timeout, st[1].Timeout)
 	}
 }
 
