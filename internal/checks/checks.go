@@ -287,10 +287,13 @@ var (
 	htmlCommentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
 	uncheckedRe   = regexp.MustCompile(`(?m)^\s*[-*]\s+\[ \]`)
 	checkboxRe    = regexp.MustCompile(`^\s*[-*]\s+\[[ xX]\]`)
-	// A section the template says can be left out: "(optional)", "if
-	// applicable", "Remove this section if ...", "If this PR does not ...,
-	// delete this entire section".
-	optionalSectionRe = regexp.MustCompile(`(?i)\boptional\b|\bif applicable\b|\b(?:delete|remove)\b[^.\n]{0,40}\bif\b|\bif\b[^.\n]{0,80}\b(?:delete|remove)\b[^.\n]{0,30}\bsection\b`)
+	// A section the template says can be left out. "(optional)" and "if
+	// applicable" only count in the heading: in the body they usually apply
+	// to items inside a required section ("add one of these kinds, if
+	// applicable"). In the body it takes "Remove this section if ..." or
+	// "If this PR does not ..., delete this entire section".
+	optionalTitleRe = regexp.MustCompile(`(?i)\boptional\b|\bif applicable\b`)
+	optionalBodyRe  = regexp.MustCompile(`(?i)\b(?:delete|remove)\b[^.\n]{0,40}\bif\b|\bif\b[^.\n]{0,80}\b(?:delete|remove)\b[^.\n]{0,30}\bsection\b`)
 )
 
 type section struct {
@@ -388,14 +391,15 @@ func prTemplate(in Input, reqs []rules.Requirement) Result {
 			// subsections are checked, it has nothing of its own.
 			continue
 		}
-		checked++
 		loc := fmt.Sprintf("%q (%s:%d)", w.title, tmpl.Path, w.line)
 		body, ok := got[normTitle(w.title)]
-		// An optional section may be deleted or left empty; never a failure.
-		if optionalSectionRe.MatchString(w.title+"\n"+w.body) && (!ok || body == "" || body == wantBody) {
+		// An optional section may be deleted or left empty; never a failure,
+		// and not counted as a required section.
+		if (optionalTitleRe.MatchString(w.title) || optionalBodyRe.MatchString(w.body)) && (!ok || body == "" || body == wantBody) {
 			optional = append(optional, loc)
 			continue
 		}
+		checked++
 		switch {
 		case !ok:
 			missing = append(missing, loc)
@@ -422,19 +426,35 @@ func prTemplate(in Input, reqs []rules.Requirement) Result {
 		details = append(details, "checklist left as in the template "+b)
 	}
 	for _, o := range optional {
-		details = append(details, "optional section left out or empty "+o+"; fine if it doesn't apply")
+		details = append(details, "optional, left out: "+o)
 	}
 	switch {
 	case len(missing)+len(empty) > 0:
 		return Result{Check: name, Status: Fail,
-			Summary: fmt.Sprintf("%d of %d template sections missing or empty", len(missing)+len(empty), checked),
+			Summary: fmt.Sprintf("%d of %s missing or empty", len(missing)+len(empty), requiredSections(checked)),
 			Details: details, Evidence: ev}
 	case len(boxes) > 0:
 		return Result{Check: name, Status: Manual,
-			Summary: fmt.Sprintf("%d of %d template checklists are untouched; tick what applies", len(boxes), checked),
+			Summary: fmt.Sprintf("%d of %s are untouched checklists; tick what applies", len(boxes), requiredSections(checked)),
 			Details: details, Evidence: ev}
 	}
-	return Result{Check: name, Status: Pass, Summary: fmt.Sprintf("all %d template sections are filled in", checked), Details: details, Evidence: ev}
+	summary := "all " + requiredSections(checked) + " are filled in"
+	if checked == 1 {
+		summary = "the 1 required template section is filled in"
+	}
+	if len(optional) > 0 {
+		summary += fmt.Sprintf("; %d optional left out", len(optional))
+	}
+	return Result{Check: name, Status: Pass, Summary: summary, Details: details, Evidence: ev}
+}
+
+// requiredSections is "1 required template section" or "N required
+// template sections".
+func requiredSections(n int) string {
+	if n == 1 {
+		return "1 required template section"
+	}
+	return fmt.Sprintf("%d required template sections", n)
 }
 
 // checkboxOnly reports whether a section is nothing but "- [ ]" items.
