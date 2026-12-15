@@ -82,11 +82,11 @@ func TestCheckBadBranch(t *testing.T) {
 	}
 	for _, want := range []string{
 		"❌ base-branch: comparing against `main` (--base), but the docs name `develop`",
-		"❌ dco-signoff: 1 of 1 commits have no Signed-off-by line",
+		"❌ dco-signoff: 1 of 1 commit has no Signed-off-by line",
 		"❌ commit-format: 1 commit doesn't follow conventional-commit format",
 		"❌ changeset: the repo uses changesets",
 		"❌ pr-template: 2 of 2 required template sections missing or empty",
-		"⚠️ tests-touched: 1 source files changed but no test files",
+		"⚠️ tests-touched: 1 source file changed but no test files",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q\n%s", want, out)

@@ -74,7 +74,7 @@ Note: job condition `github.event.inputs.pylint-only != 'true'
 
 1. not run (GitHub action; runs only on GitHub): `$/.github/actions/cache-apt-packages` (ci.yaml:393)
 2. not run (GitHub action; runs only on GitHub): `$/.github/actions/restore-or-build-venv` (ci.yaml:399)
-3. test: `. venv/bin/activate` (+1 lines) (ci.yaml:408)
+3. test: `. venv/bin/activate` (+1 line) (ci.yaml:408)
 
 ## ci.yaml / build-pylint-package
 
@@ -85,8 +85,8 @@ Note: job condition `github.event.inputs.mypy-only != 'true'
 
 1. not run (GitHub action; runs only on GitHub): `$/.github/actions/setup-uv-python` (ci.yaml:464)
 2. lint: `uv build packages/pylint-homeassistant --out-dir dist` (ci.yaml:469)
-3. setup: `uv venv "${RUNNER_TEMP}/package-venv"` (+1 lines) (ci.yaml:471)
-4. lint: `"${RUNNER_TEMP}/package-venv/bin/pylint" \` (+1 lines) in `/tmp` (ci.yaml:475)
+3. setup: `uv venv "${RUNNER_TEMP}/package-venv"` (+1 line) (ci.yaml:471)
+4. lint: `"${RUNNER_TEMP}/package-venv/bin/pylint" \` (+1 line) in `/tmp` (ci.yaml:475)
 
 ## ci.yaml / gen-recorder-db-versions
 
@@ -105,9 +105,9 @@ Note: job condition `(github.event.inputs.pylint-only != 'true'
 && needs.info.outputs.requirements == 'true'` can't be checked locally; assumed true.
 
 1. not run (GitHub action; runs only on GitHub): `$/.github/actions/restore-or-build-venv` (ci.yaml:552)
-2. other: `. venv/bin/activate` (+1 lines) (ci.yaml:561)
+2. other: `. venv/bin/activate` (+1 line) (ci.yaml:561)
    - env PYTHON_VERSION not set (it uses ${{ matrix.python-version }})
-3. lint: `. venv/bin/activate` (+1 lines) (ci.yaml:572)
+3. lint: `. venv/bin/activate` (+1 line) (ci.yaml:572)
    - env PYTHON_VERSION not set (it uses ${{ matrix.python-version }})
 
 ## ci.yaml / pylint
@@ -167,7 +167,7 @@ Note: job condition `github.event.inputs.pylint-only != 'true'
 1. not run (GitHub action; runs only on GitHub): `$/.github/actions/setup-uv-python` (ci.yaml:792)
 2. build: `uv build packages/hassfest --out-dir dist/hassfest` (ci.yaml:797)
 3. setup: `uv venv "${RUNNER_TEMP}/hassfest-venv"` (+2 lines) (ci.yaml:799)
-4. test: `"${RUNNER_TEMP}/hassfest-venv/bin/python" \` (+1 lines) in `/tmp` (ci.yaml:804)
+4. test: `"${RUNNER_TEMP}/hassfest-venv/bin/python" \` (+1 line) in `/tmp` (ci.yaml:804)
 
 ## ci.yaml / build-pytest-package
 
@@ -193,7 +193,7 @@ Note: job condition `needs.info.outputs.lint_only != 'true'
 2. not run (GitHub action; runs only on GitHub): `$/.github/actions/restore-or-build-venv` (ci.yaml:894)
 3. test: `. venv/bin/activate` (+3 lines) (ci.yaml:919)
    - env TEST_GROUP_COUNT not set (it uses ${{ needs.info.outputs.test_group_count }})
-4. test: `echo "hash=$(sha256sum pytest_test_counts.json | cut -d' ' -f1)" \` (+1 lines) (ci.yaml:927)
+4. test: `echo "hash=$(sha256sum pytest_test_counts.json | cut -d' ' -f1)" \` (+1 line) (ci.yaml:927)
 
 ## ci.yaml / pytest-full
 
@@ -204,12 +204,12 @@ Note: job condition `needs.info.outputs.lint_only != 'true'
 1. not run (GitHub action; runs only on GitHub): `$/.github/actions/cache-apt-packages` (ci.yaml:980)
 2. not run (GitHub action; runs only on GitHub): `$/.github/actions/restore-or-build-venv` (ci.yaml:991)
 3. other: `echo "::add-matcher::.github/workflows/matchers/python.json"` (ci.yaml:1000)
-4. other: `. venv/bin/activate` (+1 lines) (ci.yaml:1007)
+4. other: `. venv/bin/activate` (+1 line) (ci.yaml:1007)
 5. test: `. venv/bin/activate` (+29 lines) (ci.yaml:1011)
    - env PYTHON_VERSION not set (it uses ${{ matrix.python-version }})
    - env SKIP_COVERAGE not set (it uses ${{ needs.info.outputs.skip_coverage }})
    - env TEST_GROUP not set (it uses ${{ matrix.group }})
-6. lint: `xmllint --format "junit.xml" > "junit.xml-tmp"` (+1 lines) (ci.yaml:1065)
+6. lint: `xmllint --format "junit.xml" > "junit.xml-tmp"` (+1 line) (ci.yaml:1065)
    - condition `needs.info.outputs.skip_coverage != 'true'` can't be checked locally; assumed true
 7. other: `rm pytest_buckets.txt` (ci.yaml:1077)
 8. lint: `./script/check_dirty` (ci.yaml:1079)
@@ -224,13 +224,13 @@ Note: job condition `needs.info.outputs.lint_only != 'true'
 1. not run (GitHub action; runs only on GitHub): `$/.github/actions/cache-apt-packages` (ci.yaml:1119)
 2. not run (GitHub action; runs only on GitHub): `$/.github/actions/restore-or-build-venv` (ci.yaml:1131)
 3. other: `echo "::add-matcher::.github/workflows/matchers/python.json"` (ci.yaml:1140)
-4. setup: `. venv/bin/activate` (+1 lines) (ci.yaml:1143)
-5. other: `. venv/bin/activate` (+1 lines) (ci.yaml:1147)
+4. setup: `. venv/bin/activate` (+1 line) (ci.yaml:1143)
+5. other: `. venv/bin/activate` (+1 line) (ci.yaml:1147)
 6. test: `. venv/bin/activate` (+26 lines) (ci.yaml:1151)
    - env MARIADB_GROUP not set (it uses ${{ matrix.mariadb-group }})
    - env PYTHON_VERSION not set (it uses ${{ matrix.python-version }})
    - env SKIP_COVERAGE not set (it uses ${{ needs.info.outputs.skip_coverage }})
-7. lint: `xmllint --format "junit.xml" > "junit.xml-tmp"` (+1 lines) (ci.yaml:1205)
+7. lint: `xmllint --format "junit.xml" > "junit.xml-tmp"` (+1 line) (ci.yaml:1205)
    - condition `needs.info.outputs.skip_coverage != 'true'` can't be checked locally; assumed true
 8. lint: `./script/check_dirty` (ci.yaml:1218)
 
@@ -246,13 +246,13 @@ Note: job condition `needs.info.outputs.lint_only != 'true'
 3. not run (GitHub action; runs only on GitHub): `$/.github/actions/cache-apt-packages` (ci.yaml:1274)
 4. not run (GitHub action; runs only on GitHub): `$/.github/actions/restore-or-build-venv` (ci.yaml:1280)
 5. other: `echo "::add-matcher::.github/workflows/matchers/python.json"` (ci.yaml:1289)
-6. setup: `. venv/bin/activate` (+1 lines) (ci.yaml:1292)
-7. other: `. venv/bin/activate` (+1 lines) (ci.yaml:1296)
+6. setup: `. venv/bin/activate` (+1 line) (ci.yaml:1292)
+7. other: `. venv/bin/activate` (+1 line) (ci.yaml:1296)
 8. test: `. venv/bin/activate` (+26 lines) (ci.yaml:1300)
    - env POSTGRESQL_GROUP not set (it uses ${{ matrix.postgresql-group }})
    - env PYTHON_VERSION not set (it uses ${{ matrix.python-version }})
    - env SKIP_COVERAGE not set (it uses ${{ needs.info.outputs.skip_coverage }})
-9. lint: `xmllint --format "junit.xml" > "junit.xml-tmp"` (+1 lines) (ci.yaml:1354)
+9. lint: `xmllint --format "junit.xml" > "junit.xml-tmp"` (+1 line) (ci.yaml:1354)
    - condition `needs.info.outputs.skip_coverage != 'true'` can't be checked locally; assumed true
 10. lint: `./script/check_dirty` (ci.yaml:1367)
 
@@ -268,7 +268,7 @@ Note: job condition `needs.info.outputs.lint_only != 'true'
 4. other: `. venv/bin/activate` (+4 lines) (ci.yaml:1428)
    - env SQLITE_VERSION not set (it uses ${{ matrix.sqlite-group.version }})
    - env SQLITE_YEAR not set (it uses ${{ matrix.sqlite-group.year }})
-5. other: `. venv/bin/activate` (+1 lines) (ci.yaml:1438)
+5. other: `. venv/bin/activate` (+1 line) (ci.yaml:1438)
 6. test: `. venv/bin/activate` (+18 lines) (ci.yaml:1442)
    - env EXPECTED_SQLITE_VERSION not set (it uses ${{ matrix.sqlite-group.version }})
    - env PYTHON_VERSION not set (it uses ${{ matrix.python-version }})
@@ -285,12 +285,12 @@ Note: job condition `needs.info.outputs.lint_only != 'true'
 2. not run (GitHub action; runs only on GitHub): `$/.github/actions/restore-or-build-venv` (ci.yaml:1547)
 3. other: `echo "::add-matcher::.github/workflows/matchers/python.json"` (ci.yaml:1556)
 4. test: `echo "::add-matcher::.github/workflows/matchers/pytest-slow.json"` (ci.yaml:1559)
-5. other: `. venv/bin/activate` (+1 lines) (ci.yaml:1562)
+5. other: `. venv/bin/activate` (+1 line) (ci.yaml:1562)
 6. test: `. venv/bin/activate` (+26 lines) (ci.yaml:1566)
    - env PYTHON_VERSION not set (it uses ${{ matrix.python-version }})
    - env SKIP_COVERAGE not set (it uses ${{ needs.info.outputs.skip_coverage }})
    - env TEST_GROUP not set (it uses ${{ matrix.group }})
-7. lint: `xmllint --format "junit.xml" > "junit.xml-tmp"` (+1 lines) (ci.yaml:1620)
+7. lint: `xmllint --format "junit.xml" > "junit.xml-tmp"` (+1 line) (ci.yaml:1620)
    - condition `needs.info.outputs.skip_coverage != 'true'` can't be checked locally; assumed true
 8. lint: `./script/check_dirty` (ci.yaml:1632)
 

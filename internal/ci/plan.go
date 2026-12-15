@@ -99,7 +99,10 @@ func (s Step) More() int {
 // Code is the title in backticks, with a note if the script is longer.
 func (s Step) Code() string {
 	c := "`" + s.Title() + "`"
-	if n := s.More(); n > 0 {
+	switch n := s.More(); {
+	case n == 1:
+		c += " (+1 line)"
+	case n > 1:
 		c += fmt.Sprintf(" (+%d lines)", n)
 	}
 	return c

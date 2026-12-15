@@ -1,6 +1,6 @@
 # pr-preflight ci: ghostty
 
-1 job runs lint or test commands on pull requests. 1 steps would run in Docker with `check --run`; 4 can't run locally.
+1 job runs lint or test commands on pull requests. 1 step would run in Docker with `check --run`; 4 can't run locally.
 
 ## test.yml / test-gtk
 

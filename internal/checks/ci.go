@@ -31,7 +31,8 @@ func ciCommands(in Input) Result {
 		if run > len(d) {
 			d = append(d, fmt.Sprintf("... %d in all (run `pr-preflight ci` to see the plan)", run))
 		}
-		s := fmt.Sprintf("CI runs %d commands on PRs (%s); run them, or rerun with --run to run them in Docker", run, strings.Join(jobs, ", "))
+		them := verb(run, "it", "them")
+		s := fmt.Sprintf("CI runs %s on PRs (%s); run %s, or rerun with --run to run %s in Docker", plural(run, "command"), strings.Join(jobs, ", "), them, them)
 		if skipped > 0 {
 			s += fmt.Sprintf(" (%d more can't run locally)", skipped)
 		}

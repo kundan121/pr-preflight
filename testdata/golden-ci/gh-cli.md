@@ -24,7 +24,7 @@ Note: matrix: only the first combination (os=ubuntu-latest).
 
 Image `golang:latest`, from setup-go go-version-file go.mod (.github/workflows/lint.yml:34).
 
-1. other: `go mod tidy -diff` (+1 lines) (lint.yml:39)
+1. other: `go mod tidy -diff` (+1 line) (lint.yml:39)
 2. not run (GitHub action; runs only on GitHub): `golangci/golangci-lint-action` (lint.yml:44)
 3. lint: `export GOROOT=$(go env GOROOT)` (+2 lines) (lint.yml:55)
 
@@ -32,6 +32,6 @@ Image `golang:latest`, from setup-go go-version-file go.mod (.github/workflows/l
 
 Image `golang:latest`, from setup-go go-version-file go.mod (.github/workflows/lint.yml:68).
 
-1. lint: `govulncheck_version=$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' .github/govulncheck-version)` (+1 lines) (lint.yml:78)
+1. lint: `govulncheck_version=$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' .github/govulncheck-version)` (+1 line) (lint.yml:78)
 
 1 other PR jobs have no lint or test step and are left out.

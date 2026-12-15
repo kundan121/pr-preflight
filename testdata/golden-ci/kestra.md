@@ -35,7 +35,7 @@ Note: job condition `always() && (needs.file-changes.outputs.translations == 'tr
    - env HEAD_REF not set (it uses ${{ github.head_ref }})
 3. lint: `if [ -d kestra-ee/ui-ee/src ]; then` (+4 lines) (pull-request.yml:322)
    - env GH_BOT_CLIENT_ID not set (it uses ${{ secrets.GH_BOT_CLIENT_ID }})
-4. other: `mkdir -p "$RUNNER_TEMP/translations-report"` (+1 lines) (pull-request.yml:332)
+4. other: `mkdir -p "$RUNNER_TEMP/translations-report"` (+1 line) (pull-request.yml:332)
    - env FORK not set (it uses ${{ github.event.pull_request.head.repo.fork }})
    - env GH_BOT_CLIENT_ID not set (it uses ${{ secrets.GH_BOT_CLIENT_ID }})
    - env OUTCOME not set (it uses ${{ steps.check.outcome }})

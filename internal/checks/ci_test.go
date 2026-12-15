@@ -21,9 +21,13 @@ func TestCICommands(t *testing.T) {
 
 	r := ciCommands(Input{CI: ciPlan()})
 	expect(t, r, Manual, "CI runs 2 commands on PRs (ci.yml / test); run them, or rerun with --run")
-	if !strings.Contains(r.Summary, "(1 more can't run locally)") || strings.Join(r.Details, "|") != "ci.yml / test: `go vet ./...`|ci.yml / test: `go test ./...` (+1 lines)" {
+	if !strings.Contains(r.Summary, "(1 more can't run locally)") || strings.Join(r.Details, "|") != "ci.yml / test: `go vet ./...`|ci.yml / test: `go test ./...` (+1 line)" {
 		t.Errorf("plan result = %q %v", r.Summary, r.Details)
 	}
+
+	one := ciPlan()
+	one.Jobs[0].Steps = one.Jobs[0].Steps[:1]
+	expect(t, ciCommands(Input{CI: one}), Manual, "CI runs 1 command on PRs (ci.yml / test); run it, or rerun with --run to run it in Docker")
 
 	p := ciPlan()
 	steps := p.Jobs[0].Steps
@@ -57,7 +61,7 @@ func TestCICommands(t *testing.T) {
 	}}}
 	r = ciCommands(Input{CI: p, CIRan: true, CIResults: shaky, CIDirty: true, CICommit: "abc123"})
 	expect(t, r, Manual, "1 of 2 CI commands failed in Docker, in ways that may not be your change")
-	if r.Details[0] != "ci.yml / test: `go test ./...` (+1 lines) exit 1, not counted: the job uses services (pg) that weren't started (log: /l/2.log)" ||
+	if r.Details[0] != "ci.yml / test: `go test ./...` (+1 line) exit 1, not counted: the job uses services (pg) that weren't started (log: /l/2.log)" ||
 		!strings.Contains(r.Details[1], "the run used the last commit (abc123)") {
 		t.Errorf("details = %v", r.Details)
 	}

@@ -28,8 +28,8 @@ func PlanMarkdown(out io.Writer, repo string, p *ci.Plan) error {
 		if len(p.Jobs) == 1 {
 			jobs = "1 job runs"
 		}
-		fmt.Fprintf(w, "%s lint or test commands on pull requests. %d steps would run in Docker with `check --run`; %d can't run locally.\n",
-			jobs, run, skipped)
+		fmt.Fprintf(w, "%s lint or test commands on pull requests. %s would run in Docker with `check --run`; %d can't run locally.\n",
+			jobs, plural(run, "step"), skipped)
 	}
 	for _, j := range p.Jobs {
 		fmt.Fprintf(w, "\n## %s\n\n", j.Label())

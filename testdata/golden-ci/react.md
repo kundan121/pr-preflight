@@ -63,7 +63,7 @@ Image `node:lts`, from setup-node node-version-file .nvmrc (.github/workflows/ru
 1. build: `rm -rf build` (runtime_build_and_test.yml:183)
 2. setup: `yarn install --frozen-lockfile` (runtime_build_and_test.yml:185)
    - condition `steps.node_modules.outputs.cache-hit != 'true'` can't be checked locally; assumed true
-3. lint: `yarn generate-inline-fizz-runtime` (+1 lines) (runtime_build_and_test.yml:187)
+3. lint: `yarn generate-inline-fizz-runtime` (+1 line) (runtime_build_and_test.yml:187)
 
 ## runtime_build_and_test.yml / test
 
@@ -160,7 +160,7 @@ Image `node:lts`, from setup-node node-version-file .nvmrc (.github/workflows/ru
    - condition `steps.node_modules.outputs.cache-hit != 'true'` can't be checked locally; assumed true
 3. other: `Wait for archived build` (runtime_build_and_test.yml:721)
 4. build: `ls -R build` (runtime_build_and_test.yml:723)
-5. test: `yarn predev` (+1 lines) in `fixtures/dom` (runtime_build_and_test.yml:725)
+5. test: `yarn predev` (+1 line) in `fixtures/dom` (runtime_build_and_test.yml:725)
 
 ## runtime_build_and_test.yml / run_fixtures_flight_tests
 
@@ -194,7 +194,7 @@ Image `node:lts`, from setup-node node-version-file .nvmrc (.github/workflows/ru
 1. build: `rm -rf build` (runtime_build_and_test.yml:974)
 2. setup: `yarn install --frozen-lockfile` (runtime_build_and_test.yml:995)
    - condition `steps.node_modules.outputs.cache-hit != 'true'` can't be checked locally; assumed true
-3. lint: `echo "executable_path=$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')" >> "$GITHUB_OUTPUT"` (+1 lines) (runtime_build_and_test.yml:1003)
+3. lint: `echo "executable_path=$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')" >> "$GITHUB_OUTPUT"` (+1 line) (runtime_build_and_test.yml:1003)
 4. other: `Wait for archived build` (runtime_build_and_test.yml:1008)
 5. test: `yarn --cwd packages/react-devtools-cdt-mcp test:e2e:ci` (runtime_build_and_test.yml:1010)
    - env CHROME_EXECUTABLE_PATH not set (it uses ${{ steps.playwright_chromium.outputs.executable_path }})

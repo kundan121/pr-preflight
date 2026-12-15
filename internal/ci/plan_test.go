@@ -318,7 +318,7 @@ func TestStepCode(t *testing.T) {
 	if s.Title() != "set -e" || s.More() != 2 || s.Code() != "`set -e` (+2 lines)" {
 		t.Errorf("title %q more %d code %q", s.Title(), s.More(), s.Code())
 	}
-	if c := (Step{Run: "# explain\n\nmake check\n"}).Code(); c != "`make check` (+1 lines)" {
+	if c := (Step{Run: "# explain\n\nmake check\n"}).Code(); c != "`make check` (+1 line)" {
 		t.Errorf("comment first: %q", c)
 	}
 	if (Step{Uses: "a/b"}).Code() != "`a/b`" {
