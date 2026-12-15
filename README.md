@@ -12,8 +12,8 @@ branch against the ones it can check automatically.
 It doesn't decide whether your PR is any good. It only checks the rules the
 maintainers wrote down.
 
-**Status:** early work in progress. `rules`, `check` and `check --run` work;
-packaging and the agent skill are next.
+**Status:** early work in progress. `rules`, `check`, `check --run` and the
+agent skill work, and release packaging is in place. There's no tagged release yet.
 
 ## Install
 
@@ -139,6 +139,38 @@ read back.
 Exit codes: 0 if nothing failed (warnings don't count), 1 if a check failed,
 2 for a usage error (bad flag, not a git repo, base branch not found), 3 if
 pr-preflight itself hit an error.
+
+## Agent skill
+
+[`skill/SKILL.md`](skill/SKILL.md) is a skill for Claude Code and Codex. It
+tells the agent to run `pr-preflight check --run` before opening a PR, fix the
+❌ items, go through the ⚠️ ones, and write the Testing section only from
+commands that actually ran. It also tells it not to add `Signed-off-by` or sign
+a CLA for you, to always disclose AI use, not to post comments for you
+without asking, and to stop if the repo doesn't take AI-written
+or outside PRs.
+
+The skill calls the `pr-preflight` binary, so install that first.
+
+Claude Code, for all your projects:
+
+```sh
+mkdir -p ~/.claude/skills/pr-preflight
+cp skill/SKILL.md ~/.claude/skills/pr-preflight/
+```
+
+or for one project, copy it to `.claude/skills/pr-preflight/SKILL.md` in that
+repo instead.
+
+Codex:
+
+```sh
+mkdir -p ~/.codex/skills/pr-preflight
+cp skill/SKILL.md ~/.codex/skills/pr-preflight/
+```
+
+A test checks the frontmatter, and that every flag and subcommand the skill
+mentions exists. I haven't yet tried the skill end to end in either agent.
 
 ## Development
 
