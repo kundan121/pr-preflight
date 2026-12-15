@@ -59,7 +59,7 @@ func TestCheckGoodBranch(t *testing.T) {
 		t.Fatalf("exit %d, want 0\nstdout:\n%s\nstderr: %s", code, out, errOut)
 	}
 	for _, want := range []string{
-		"Branch `feature` against `develop` (documented target, ref `origin/develop`): 1 commits, 3 files changed.",
+		"Branch `feature` against `develop` (documented target, ref `origin/develop`): 1 commit, 3 files changed.",
 		"⚠️ base-branch: assumed `develop` from the docs", "✅ dco-signoff", "✅ commit-format", "✅ changeset", "✅ pr-template", "✅ tests-touched", "✅ linked-issue",
 		"⚠️ assignment", "⚠️ cla", "CONTRIBUTING.md:6",
 	} {
@@ -83,7 +83,7 @@ func TestCheckBadBranch(t *testing.T) {
 	for _, want := range []string{
 		"❌ base-branch: comparing against `main` (--base), but the docs name `develop`",
 		"❌ dco-signoff: 1 of 1 commits have no Signed-off-by line",
-		"❌ commit-format: 1 commits don't follow conventional-commit format",
+		"❌ commit-format: 1 commit doesn't follow conventional-commit format",
 		"❌ changeset: the repo uses changesets",
 		"❌ pr-template: 2 of 2 template sections missing or empty",
 		"⚠️ tests-touched: 1 source files changed but no test files",

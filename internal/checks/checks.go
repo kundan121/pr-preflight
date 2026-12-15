@@ -240,7 +240,11 @@ func commitFormat(in Input, reqs []rules.Requirement) Result {
 		what += fmt.Sprintf(" and the %d-character subject limit", maxLen)
 	}
 	if len(bad) > 0 {
-		return Result{Check: name, Status: Fail, Summary: fmt.Sprintf("%d commits don't follow %s", len(bad), what), Details: bad, Evidence: ev}
+		who := fmt.Sprintf("%d commits don't", len(bad))
+		if len(bad) == 1 {
+			who = "1 commit doesn't"
+		}
+		return Result{Check: name, Status: Fail, Summary: who + " follow " + what, Details: bad, Evidence: ev}
 	}
 	return Result{Check: name, Status: Pass, Summary: fmt.Sprintf("all %d commits follow %s", len(in.Commits), what), Evidence: ev}
 }
@@ -283,6 +287,10 @@ var (
 	htmlCommentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
 	uncheckedRe   = regexp.MustCompile(`(?m)^\s*[-*]\s+\[ \]`)
 	checkboxRe    = regexp.MustCompile(`^\s*[-*]\s+\[[ xX]\]`)
+	// A section the template says can be left out: "(optional)", "if
+	// applicable", "Remove this section if ...", "If this PR does not ...,
+	// delete this entire section".
+	optionalSectionRe = regexp.MustCompile(`(?i)\boptional\b|\bif applicable\b|\b(?:delete|remove)\b[^.\n]{0,40}\bif\b|\bif\b[^.\n]{0,80}\b(?:delete|remove)\b[^.\n]{0,30}\bsection\b`)
 )
 
 type section struct {
@@ -371,7 +379,7 @@ func prTemplate(in Input, reqs []rules.Requirement) Result {
 	for _, s := range splitSections(in.Body) {
 		got[normTitle(s.title)] = meaningful(s.body)
 	}
-	var missing, empty, boxes []string
+	var missing, empty, boxes, optional []string
 	checked := 0
 	for i, w := range want {
 		wantBody := meaningful(w.body)
@@ -383,6 +391,11 @@ func prTemplate(in Input, reqs []rules.Requirement) Result {
 		checked++
 		loc := fmt.Sprintf("%q (%s:%d)", w.title, tmpl.Path, w.line)
 		body, ok := got[normTitle(w.title)]
+		// An optional section may be deleted or left empty; never a failure.
+		if optionalSectionRe.MatchString(w.title+"\n"+w.body) && (!ok || body == "" || body == wantBody) {
+			optional = append(optional, loc)
+			continue
+		}
 		switch {
 		case !ok:
 			missing = append(missing, loc)
@@ -407,6 +420,9 @@ func prTemplate(in Input, reqs []rules.Requirement) Result {
 	}
 	for _, b := range boxes {
 		details = append(details, "checklist left as in the template "+b)
+	}
+	for _, o := range optional {
+		details = append(details, "optional section left out or empty "+o+"; fine if it doesn't apply")
 	}
 	switch {
 	case len(missing)+len(empty) > 0:

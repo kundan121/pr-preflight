@@ -36,8 +36,8 @@ func CheckMarkdown(w io.Writer, meta CheckMeta, rs []checks.Result) error {
 	if branch == "" {
 		branch = "HEAD"
 	}
-	fmt.Fprintf(&b, "Branch `%s` against `%s` (%s, ref `%s`): %d commits, %d files changed.\n\n",
-		branch, meta.Base, meta.BaseOrigin, meta.BaseRef, meta.Commits, meta.Changed)
+	fmt.Fprintf(&b, "Branch `%s` against `%s` (%s, ref `%s`): %s, %s changed.\n\n",
+		branch, meta.Base, meta.BaseOrigin, meta.BaseRef, plural(meta.Commits, "commit"), plural(meta.Changed, "file"))
 
 	count := map[checks.Status]int{}
 	for _, r := range rs {
@@ -106,4 +106,12 @@ func CheckJSON(w io.Writer, meta CheckMeta, rs []checks.Result) error {
 		Failed  bool            `json:"failed"`
 		Results []checks.Result `json:"results"`
 	}{meta, checks.HasFailure(rs), rs})
+}
+
+// plural formats a count with a noun: "1 commit", "3 commits".
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
