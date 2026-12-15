@@ -13,7 +13,7 @@ It doesn't decide whether your PR is any good. It only checks the rules the
 maintainers wrote down.
 
 **Status:** early work in progress. `rules`, `check`, `check --run` and the
-agent skill work; packaging is next.
+agent skill work, and release packaging is in place. There's no tagged release yet.
 
 ## Install
 
@@ -145,7 +145,8 @@ pr-preflight itself hit an error.
 tells the agent to run `pr-preflight check --run` before opening a PR, fix the
 ❌ items, go through the ⚠️ ones, and write the Testing section only from
 commands that actually ran. It also tells it not to add `Signed-off-by` or sign
-a CLA for you, to disclose AI use, and to stop if the repo doesn't take AI-written
+a CLA for you, to always disclose AI use, not to post comments for you
+without asking, and to stop if the repo doesn't take AI-written
 or outside PRs.
 
 The skill calls the `pr-preflight` binary, so install that first.

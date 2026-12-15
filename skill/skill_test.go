@@ -55,7 +55,16 @@ func TestMatchesCLI(t *testing.T) {
 			t.Errorf("SKILL.md mentions %s, which pr-preflight doesn't have", f)
 		}
 	}
-	for _, m := range regexp.MustCompile("`pr-preflight ([a-z]+)").FindAllStringSubmatch(s, -1) {
+	// Subcommands in inline code, and at the start of a line inside a code block.
+	var cmds [][]string
+	cmds = append(cmds, regexp.MustCompile("`pr-preflight ([a-z]+)").FindAllStringSubmatch(s, -1)...)
+	for _, block := range regexp.MustCompile("(?s)```[a-z]*\n(.*?)```").FindAllStringSubmatch(s, -1) {
+		cmds = append(cmds, regexp.MustCompile(`(?m)^\s*pr-preflight ([a-z]+)`).FindAllStringSubmatch(block[1], -1)...)
+	}
+	if len(cmds) < 3 {
+		t.Fatalf("found only %d pr-preflight commands in SKILL.md; is the pattern broken?", len(cmds))
+	}
+	for _, m := range cmds {
 		if !strings.Contains(usage, "pr-preflight "+m[1]+" ") && !strings.Contains(usage, "pr-preflight "+m[1]+"\n") {
 			t.Errorf("SKILL.md mentions `pr-preflight %s`, which isn't a subcommand", m[1])
 		}
