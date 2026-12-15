@@ -125,7 +125,11 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	}
 	in.CI.Filter(*jobFilter)
 	if *doRun {
-		if code := runCIJobs(&in, repo, *timeout, *offline, *testingFile, stderr); code != 0 {
+		// A --timeout given on the command line beats the workflow's
+		// timeout-minutes: a slow machine needs more than a GitHub runner.
+		forceTimeout := false
+		fs.Visit(func(f *flag.Flag) { forceTimeout = forceTimeout || f.Name == "timeout" })
+		if code := runCIJobs(&in, repo, ci.RunOptions{Timeout: *timeout, ForceTimeout: forceTimeout}, *offline, *testingFile, stderr); code != 0 {
 			return code
 		}
 	}
@@ -158,7 +162,7 @@ type dockerRunner interface {
 
 // runCIJobs runs the planned CI commands and writes the Testing draft. It
 // returns a non-zero exit code only when it couldn't run at all.
-func runCIJobs(in *checks.Input, repo gitrepo.Repo, timeout time.Duration, offline bool, testingFile string, stderr io.Writer) int {
+func runCIJobs(in *checks.Input, repo gitrepo.Repo, opt ci.RunOptions, offline bool, testingFile string, stderr io.Writer) int {
 	d := newDocker(offline)
 	ctx := context.Background()
 	if len(in.CI.Jobs) > 0 {
@@ -186,14 +190,16 @@ func runCIJobs(in *checks.Input, repo gitrepo.Repo, timeout time.Duration, offli
 		fmt.Fprintf(stderr, "pr-preflight check: --run needs a commit to run on: %v\n", err)
 		return exitError
 	}
+	if err := repo.InitSubmodules(snap); err != nil {
+		fmt.Fprintf(stderr, "pr-preflight: couldn't check out submodules, steps that need them may fail: %v\n", err)
+	}
 	in.CICommit, in.CIDirty = sha[:12], repo.Dirty()
 	if in.CIDirty {
 		fmt.Fprintf(stderr, "pr-preflight: the working tree has uncommitted changes; running on commit %s without them\n", in.CICommit)
 	}
 	in.CIRan = true
-	in.CIResults = ci.Run(ctx, d, in.CI, ci.RunOptions{
-		RepoDir: snap, LogDir: filepath.Join(outDir, "logs"), Timeout: timeout, Progress: stderr,
-	})
+	opt.RepoDir, opt.LogDir, opt.Progress = snap, filepath.Join(outDir, "logs"), stderr
+	in.CIResults = ci.Run(ctx, d, in.CI, opt)
 	if testingFile == "" {
 		testingFile = filepath.Join(outDir, "testing.md")
 	}
