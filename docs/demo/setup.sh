@@ -1,6 +1,8 @@
 # Sourced (hidden) by demo.tape. Builds a throwaway git repo from the kestra
 # corpus files, with a feature branch that breaks two of its written rules:
-# a non-conventional commit title and an unfilled PR template section.
+# a non-conventional commit title and an empty Description section. The
+# Frontend Checklist is left out, as the template says to when there are no
+# frontend changes.
 export PATH="/src/dist/demo:$PATH"
 export GIT_AUTHOR_NAME=demo GIT_AUTHOR_EMAIL=demo@example.com
 export GIT_COMMITTER_NAME=demo GIT_COMMITTER_EMAIL=demo@example.com
@@ -19,15 +21,16 @@ Closes #1234
 
 ### ✨ Description
 
-Adds a retry option to the HTTP task.
-
-### 🎨 Frontend Checklist
-
-No frontend changes.
+<!-- What does this PR change, from the user's point of view? Example: Replaces legacy scroll directive with the new API. -->
 
 ### 🛠️ Backend Checklist
 
+- [x] Code compiles and tests pass for the touched modules (`./gradlew :core:test`)
+- [x] New behavior is covered by unit or integration tests
+
 ### 📝 Additional Notes
+
+Retries use the existing backoff settings.
 
 ### 🤖 AI Authors
 

@@ -17,6 +17,6 @@ Show
 Type "git log --oneline -1"
 Enter
 Sleep 1s
-Type "pr-preflight check --body pr.md | head -28"
+Type "pr-preflight check --body pr.md | head -24"
 Enter
 Sleep 9s

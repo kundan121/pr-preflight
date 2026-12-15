@@ -5,8 +5,8 @@ wrote.
 
 ![pr-preflight check on a branch of kestra's contributing files](docs/demo.gif)
 
-Every project keeps its rules somewhere different: the target branch, DCO
-sign-off, a CLA, changesets, an AI-use policy, "comment on the issue and wait
+Every project has its own rules, written down in different places: the target
+branch, DCO sign-off, a CLA, changesets, an AI-use policy, "comment on the issue and wait
 to be assigned", PR template sections, the exact lint commands CI runs. I kept
 missing one of them. pr-preflight reads those files in a local clone and lists
 the rules it found, each with the file and line it came from. Then it checks
@@ -24,21 +24,21 @@ release packaging work. There's no tagged release yet.
 
 | Check | Result | When it applies |
 |---|---|---|
-| Target branch | ✅/❌ | the docs name a branch to target (`develop`, ...) or you pass `--base` |
+| Target branch | ✅/❌/⚠️ | the docs name a branch to target (`develop`, ...); ⚠️ when it assumes that branch, ✅/❌ when you pass `--base` |
 | `Signed-off-by` on every commit | ✅/❌ | the repo asks for a DCO sign-off |
 | Commit message format | ✅/❌ | the docs or commitlint ask for conventional commits or a length limit |
 | Changeset file | ✅/❌ | the repo uses `.changeset/` |
-| PR template sections filled in | ✅/❌ | the repo has a PR template and you pass `--body pr.md` |
-| Linked issue | ✅/❌ | you pass `--issue N` |
-| Assigned to the issue | ✅/❌ | you also pass `--online` (one read-only GitHub API call) |
+| PR template sections filled in | ✅/❌ | the repo has a PR template and you pass `--body pr.md`; sections the template marks optional never fail |
+| Linked issue | ✅/❌ | the docs ask for a linked issue, or you pass `--issue N`; needs `--body pr.md` |
+| Assigned to the issue | ✅/❌ | the repo asks you to wait to be assigned, and you pass `--issue N --online --user LOGIN` (one read-only GitHub API call) |
 | AI disclosure | ✅/❌ | the repo asks for disclosure and you pass `--ai-used --body pr.md` |
-| Tests changed with source | ⚠️ | source changed but no tests did (most repos say "should", so it never fails) |
+| Tests changed with source | ⚠️ | the repo asks for tests, and source changed but no tests did (most repos say "should", so it never fails) |
 | CI lint/test commands | ✅/❌/⚠️ | with `--run`: the `run:` steps of the PR workflows, in Docker |
 | Everything else | ⚠️ | CLA, "open an issue first", squash rules, commands to run... listed with the lines to read |
 
 ## Install
 
-Binaries for Linux, macOS and Windows (amd64 and arm64) are on the
+From v0.1, binaries for Linux, macOS and Windows (amd64 and arm64) are on the
 [releases page](https://github.com/kundan121/pr-preflight/releases). You need
 `git` on your PATH, and Docker if you want `check --run`.
 
@@ -48,7 +48,8 @@ With Go 1.23 or newer:
 go install github.com/kundan121/pr-preflight/cmd/pr-preflight@latest
 ```
 
-Or the Docker image (amd64 and arm64), which has git and the docker CLI in it:
+Or, from v0.1, the Docker image (amd64 and arm64), which has git and the docker
+CLI in it:
 
 ```sh
 docker run --rm -v "$PWD":/repo ghcr.io/kundan121/pr-preflight:<version> check /repo
@@ -88,7 +89,8 @@ table above. ❌ items come first, then ✅, then the ⚠️ ones to check by ha
 each with its evidence.
 
 `--online` looks up the issue's assignee on GitHub (a read-only API call,
-using `GITHUB_TOKEN` if it's set). Apart from that and `--run`, nothing
+using `GITHUB_TOKEN` if it's set). Pass `--user LOGIN` too, so it can tell
+whether the assignee is you. Apart from that and `--run`, nothing
 touches the network.
 
 ### Running the CI checks locally
@@ -142,7 +144,7 @@ job, a failure in a job that uses `services:` (they aren't started), a
 `continue-on-error` step, a timeout, and `docker exec` errors (exit 125, or
 137 when the process is killed).
 
-Exit codes: 0 if nothing failed (warnings don't count), 1 if a check failed,
+`check` exits 0 if nothing failed (warnings don't count), 1 if a check failed,
 2 for a usage error (bad flag, not a git repo, base branch not found), 3 if
 pr-preflight itself hit an error.
 
@@ -228,8 +230,6 @@ in the ⚠️ list.
   are assumed true and noted. A job that sets up two toolchains gets only the
   first in its image. `$GITHUB_ENV` and `$GITHUB_PATH` are writable but not
   read back.
-- The PR template check treats every section as required, including ones the
-  template says to delete when they don't apply.
 - Only GitHub-style repos for now: no GitLab CI or `.gitlab/` templates.
 
 ## Development

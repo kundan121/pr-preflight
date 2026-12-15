@@ -80,7 +80,7 @@ func TestCommitFormat(t *testing.T) {
 	cs := []gitrepo.Commit{{SHA: "a", Subject: "feat(api): add x"}, {SHA: "b", Subject: "fix!: drop y"}}
 	expect(t, commitFormat(Input{Commits: cs}, conv), Pass, "conventional-commit format")
 	cs = append(cs, gitrepo.Commit{SHA: "c", Subject: "Update stuff"})
-	expect(t, commitFormat(Input{Commits: cs}, conv), Fail, "1 commits don't follow")
+	expect(t, commitFormat(Input{Commits: cs}, conv), Fail, "1 commit doesn't follow")
 
 	limit := []rules.Requirement{req(rules.CommitFormat, "Commit messages must be in the imperative mood (max. 72 chars).")}
 	long := []gitrepo.Commit{{SHA: "a", Subject: strings.Repeat("x", 73)}}
@@ -124,6 +124,33 @@ func TestPRTemplate(t *testing.T) {
 	}
 	expect(t, prTemplate(Input{Sources: src, Body: "## summary:\nok\n", HasBody: true}, nil), Fail, "1 of 2")
 	expect(t, prTemplate(Input{}, nil), Skip, "")
+}
+
+// Sections the template says can be removed are never a failure when they
+// are left out or empty. Template text is from kestra, home-assistant and
+// docker/cli (testdata/corpus).
+func TestPRTemplateOptionalSections(t *testing.T) {
+	kestra := "### Description\n<!-- What does this PR change? -->\n\n" +
+		"### Frontend Checklist\n<!-- If this PR does not include any frontend changes, delete this entire section. -->\n- [ ] Type checking passes\n\n" +
+		"### Backend Checklist\n<!-- If this PR does not include any backend changes, delete this entire section. -->\n- [ ] Tests pass\n"
+	ha := "## Proposed change\n<!-- Describe the change -->\n\n## Breaking change\n<!-- Remove this section if this PR is NOT a breaking change. -->\n"
+	docker := "**- What I did**\n\n## Description\n<!-- describe -->\n\n## Release notes (optional)\n<!-- one line -->\n"
+	for _, tc := range []struct {
+		name, tmpl, body string
+		status           Status
+		want             string
+	}{
+		{"kestra sections deleted", kestra, "### Description\nAdds retries.\n", Pass, "optional section left out"},
+		{"kestra frontend empty", kestra, "### Description\nAdds retries.\n\n### Frontend Checklist\n\n### Backend Checklist\n- [x] Tests pass\n", Pass, `"Frontend Checklist"`},
+		{"kestra description empty", kestra, "### Description\n<!-- What does this PR change? -->\n", Fail, "1 of 3 template sections"},
+		{"home-assistant breaking change removed", ha, "## Proposed change\nFixes the sensor.\n", Pass, `"Breaking change"`},
+		{"docker release notes removed", docker, "## Description\nFixes the flag.\n", Pass, `"Release notes (optional)"`},
+	} {
+		r := prTemplate(tmplInput(tc.tmpl, tc.body), nil)
+		if r.Status != tc.status || !strings.Contains(r.Summary+"\n"+strings.Join(r.Details, "\n"), tc.want) {
+			t.Errorf("%s: %v %q %q, want %v containing %q", tc.name, r.Status, r.Summary, r.Details, tc.status, tc.want)
+		}
+	}
 }
 
 func tmplInput(tmpl, body string) Input {
